@@ -1,5 +1,5 @@
 
-const transporter = require("../../config/emailConfig");
+const {transporter} = require("../../config/emailConfig");
 const { OTP_EXPIRY_SECONDS } = require("../../utils/constants.utils.js");
 
 // OTP expiration in minutes

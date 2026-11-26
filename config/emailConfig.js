@@ -25,7 +25,7 @@ if (![465, 587].includes(port)) {
 const transporter = nodemailer.createTransport({
   host: process.env.EMAIL_HOST,
   port,
-  secure: port === process.env.EMAIL_PORT,
+  secure: port === 465,
 
   auth: {
     user: process.env.EMAIL_USER,

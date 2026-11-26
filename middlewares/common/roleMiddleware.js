@@ -11,7 +11,7 @@ const authorizeRoles = (...allowedRoles) => {
 
       return sendError(
         res,
-        STATUS.INTERNAL_SERVER_ERROR,
+        STATUS.SERVER_ERROR,
         "Authorization configuration error."
       );
     }

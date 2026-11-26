@@ -90,17 +90,7 @@ const authMiddleware = async (req, res, next) => {
       );
     }
 
-    // 6. Check account approval
-    if (user.approvalStatus !== "approved") {
-      return sendError(
-        res,
-        STATUS.FORBIDDEN,
-        "Your account is awaiting approval.",
-        { code: "ACCOUNT_NOT_APPROVED" }
-      );
-    }
-
-    // 7. Check token version
+    // 6. Check token version
     if (user.tokenVersion !== decoded.tokenVersion) {
       return sendError(
         res,
@@ -110,7 +100,7 @@ const authMiddleware = async (req, res, next) => {
       );
     }
 
-    // 8. Attach user to request
+    // 7. Attach user to request
     req.user = user;
 
     next();
@@ -120,7 +110,7 @@ const authMiddleware = async (req, res, next) => {
 
     return sendError(
       res,
-      STATUS.INTERNAL_SERVER_ERROR,
+      STATUS.SERVER_ERROR,
       "Authentication failed. Please try again."
     );
   }
