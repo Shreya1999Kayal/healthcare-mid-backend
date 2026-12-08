@@ -20,6 +20,11 @@ const emailRule = Joi.string()
 const passwordRule = Joi.string()
   .min(8)
   .max(32)
+  .pattern(/[0-9]/).message("Password must contain at least one digit") // CHANGED
+  .pattern(/[A-Z]/).message("Password must contain at least one capital letter") // CHANGED
+  .pattern(/[a-z]/).message("Password must contain at least one small letter") // CHANGED
+  .pattern(/[^A-Za-z0-9\s]/).message("Password must contain at least one special character") // CHANGED
+  .pattern(/^\S*$/).message("Password cannot contain spaces") // CHANGED
   .required()
   .messages({
     "string.empty": "Password is required",
@@ -151,4 +156,5 @@ module.exports = {
   loginSchema,
   resetPasswordSchema,
   refreshTokenSchema,
+  passwordRule, // CHANGED: reused by doctor change password
 };

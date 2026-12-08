@@ -10,13 +10,17 @@ const { notFound, errorHandler } = require("./middlewares/common/errorMiddleware
 
 const app = express()
 
+// CHANGED: Vercel sits in front of your app as a proxy. Without this, express-rate-limit
+// sees one shared IP, so ALL users would share the same 200-request limit
+app.set("trust proxy", 1)
+
 // Security headers (CSP off so the Swagger page can load its scripts)
 app.use(helmet({ contentSecurityPolicy: false }))
 
 // Only your React app may call this API from the browser
 app.use(
   cors({
-    origin: [process.env.FRONTEND_URL],
+    origin: [process.env.FRONTEND_URL, "http://localhost:5173"], // CHANGED: live frontend + local Vite
     credentials: true,
   }),
 )

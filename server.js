@@ -7,7 +7,11 @@ const redis = require("./config/redis")
 const PORT = process.env.PORT || 5000
 
 const startServer = async () => {
-  await connectDB()
+  try {
+    await connectDB() // CHANGED: db.js now throws, so catch it here
+  } catch (error) {
+    process.exit(1)
+  }
 
   try {
     await redis.ping() // check Redis is running before we start

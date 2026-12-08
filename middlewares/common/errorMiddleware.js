@@ -47,6 +47,19 @@ const errorHandler = (error, req, res, next) => {
     );
   }
 
+    // file upload errors (multer)
+  if (error.code === "INVALID_FILE_TYPE") {
+    return sendError(res, STATUS.BAD_REQUEST, error.message, { code: "INVALID_FILE_TYPE" });
+  }
+
+  if (error.code === "LIMIT_FILE_SIZE") {
+    return sendError(res, STATUS.BAD_REQUEST, "Each file must be 5 MB or less.", { code: "FILE_TOO_LARGE" });
+  }
+
+  if (error.name === "MulterError") {
+    return sendError(res, STATUS.BAD_REQUEST, "Invalid file upload.", { code: "UPLOAD_ERROR" });
+  }
+
   // MongoDB duplicate key
   if (error.code === 11000) {
     const fields = Object.keys(error.keyPattern || {});
@@ -107,6 +120,11 @@ const errorHandler = (error, req, res, next) => {
       "Session expired.",
       { code: "TOKEN_EXPIRED" }
     );
+  }
+
+    // our own errors with a status (e.g. refund failed)
+  if (error.statusCode && error.statusCode < 500) {
+    return sendError(res, error.statusCode, error.message, { code: "REQUEST_FAILED" })
   }
 
   // Generic server error

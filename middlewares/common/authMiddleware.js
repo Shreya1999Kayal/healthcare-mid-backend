@@ -85,7 +85,7 @@ const authMiddleware = async (req, res, next) => {
       return sendError(
         res,
         STATUS.FORBIDDEN,
-        "Your account has been disabled.",
+        "Your account is inactive. Please contact the admin.", // CHANGED
         { code: "ACCOUNT_DISABLED" }
       );
     }

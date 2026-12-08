@@ -36,9 +36,9 @@ const transporter = nodemailer.createTransport({
   greetingTimeout: 10000,
   socketTimeout: 20000,
 
-  pool: true,
-  maxConnections: 5,
-  maxMessages: 100,
+  pool: false, // CHANGED: was true. Vercel pauses the function between requests,
+               // so pooled SMTP connections go stale and the next email times out
+  // CHANGED: removed maxConnections and maxMessages (they only apply to pool)
 });
 
 // Verify SMTP connection

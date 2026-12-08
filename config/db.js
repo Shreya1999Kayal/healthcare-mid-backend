@@ -1,28 +1,28 @@
+const mongoose = require("mongoose")
 
-const mongoose = require("mongoose");
+let connectionPromise = null // CHANGED: keep one connection between requests
 
 const connectDB = async () => {
-  try {
-    // Check if MongoDB URL exists
-    const mongoUrl = process.env.MONGO_URL;
+  // CHANGED: already connected -> don't connect again on every request
+  if (mongoose.connection.readyState === 1) return
 
-    if (!mongoUrl) {
-      throw new Error("MONGO_URL is not defined in environment variables");
-    }
-
-    // Connect to MongoDB
-    await mongoose.connect(mongoUrl, {
-      serverSelectionTimeoutMS: 5000,
-    });
-
-    console.log(`MongoDB connected successfully: ${mongoose.connection.host}`);
-
-  } catch (error) {
-    console.error("MongoDB connection error:", error.message);
-
-    // Exit process if database connection fails
-    process.exit(1);
+  const mongoUrl = process.env.MONGO_URL
+  if (!mongoUrl) {
+    throw new Error("MONGO_URL is not defined in environment variables")
   }
-};
 
-module.exports = connectDB;
+  if (!connectionPromise) {
+    connectionPromise = mongoose.connect(mongoUrl, { serverSelectionTimeoutMS: 5000 })
+  }
+
+  try {
+    await connectionPromise
+    console.log(`MongoDB connected successfully: ${mongoose.connection.host}`)
+  } catch (error) {
+    connectionPromise = null // CHANGED: let the next request try again
+    console.error("MongoDB connection error:", error.message)
+    throw error // CHANGED: was process.exit(1), which kills the Vercel function
+  }
+}
+
+module.exports = connectDB

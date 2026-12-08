@@ -140,7 +140,8 @@ class AuthController {
       return sendError(res, STATUS.FORBIDDEN, "Admin must login from the admin login page.")
     }
     if (user.isBlocked || !user.isActive) {
-      return sendError(res, STATUS.FORBIDDEN, "Your account has been disabled. Please contact support.", {
+      // CHANGED: clear message for an account the admin turned off
+      return sendError(res, STATUS.FORBIDDEN, "Your account is inactive. Please contact the admin.", {
         code: "ACCOUNT_DISABLED",
       })
     }
@@ -207,12 +208,21 @@ class AuthController {
   // ================= FORGOT PASSWORD =================
   forgotPassword = async (req, res) => {
     const { email } = req.body
-    const message = "If an account exists for this email, an OTP has been sent."
 
     const user = await User.findOne({ email })
-    if (!user || user.isDeleted || user.isBlocked || !user.isActive) {
-      // same reply -> no email guessing. Frontend still moves to ResetPassword.
-      return sendSuccess(res, STATUS.OK, message, { email })
+
+    // CHANGED: unregistered email -> error, no OTP (frontend stays on Forgot Password)
+    if (!user || user.isDeleted) {
+      return sendError(res, STATUS.NOT_FOUND, "This email is not registered. Please sign up first.", {
+        code: "EMAIL_NOT_REGISTERED",
+      })
+    }
+
+    // CHANGED: inactive / blocked account
+    if (user.isBlocked || !user.isActive) {
+      return sendError(res, STATUS.FORBIDDEN, "Your account is inactive. Please contact the admin.", {
+        code: "ACCOUNT_DISABLED",
+      })
     }
 
     const result = await authService.createAndSendOtp(user, OTP_TYPES.RESET_PASSWORD)
@@ -220,7 +230,7 @@ class AuthController {
       return sendError(res, STATUS.TOO_MANY_REQUESTS, result.message, { retryAfter: result.retryAfter })
     }
 
-    return sendSuccess(res, STATUS.OK, message, { email, otpExpiresIn: OTP_EXPIRY_SECONDS })
+    return sendSuccess(res, STATUS.OK, "OTP sent to your email.", { email, otpExpiresIn: OTP_EXPIRY_SECONDS })
   }
 
   // ================= RESET PASSWORD =================

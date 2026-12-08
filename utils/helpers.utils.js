@@ -33,4 +33,9 @@ const getUserData = (user) => {
   }
 }
 
-module.exports = { generateOtp, hashValue, getApprovalStatus, getUserData }
+module.exports = {
+  generateOtp,
+  hashValue,
+  getApprovalStatus,
+  getUserData,
+}
