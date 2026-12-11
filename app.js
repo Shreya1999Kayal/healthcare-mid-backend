@@ -33,9 +33,24 @@ app.get("/", (req, res) => {
 })
 
 // API docs only while developing
-if (process.env.NODE_ENV !== "production") {
-  app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
-}
+// if (process.env.NODE_ENV !== "production") {
+//   app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+// }
+// CHANGED: Vercel can't serve swagger-ui's own CSS/JS files, so load them from a CDN
+const SWAGGER_CDN = "https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14"
+
+// CHANGED: removed the NODE_ENV check so the docs also show on Vercel
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    customCssUrl: `${SWAGGER_CDN}/swagger-ui.min.css`, // CHANGED
+    customJs: [
+      `${SWAGGER_CDN}/swagger-ui-bundle.min.js`, // CHANGED
+      `${SWAGGER_CDN}/swagger-ui-standalone-preset.min.js`, // CHANGED
+    ],
+  }),
+)
 
 app.use("/api", routes)
 

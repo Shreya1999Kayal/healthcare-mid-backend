@@ -19,7 +19,11 @@ const options = {
       version: "1.0.0",
       description: "APIs for the Seva Health Care app", // CHANGED: not only auth now
     },
-    servers: [{ url: "http://localhost:5000", description: "Local" }],
+        // CHANGED: added the live server, so "Try it out" works on Vercel (pick it from the Servers dropdown)
+    servers: [
+      { url: "https://healthcare-mid-backend.vercel.app", description: "Live (Vercel)" },
+      { url: "http://localhost:5000", description: "Local" },
+    ],
     tags: [
       { name: "Auth", description: "Register, OTP, login, password reset" },
       { name: "Hospital - Verification", description: "Hospital sends details for admin approval" }, // CHANGED
