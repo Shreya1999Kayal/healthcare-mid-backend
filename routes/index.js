@@ -3,7 +3,7 @@ const router = express.Router()
 
 const authRoutes = require("./user/authRoutes")
 const userRoutes = require("./user/userRoutes")
-const adminAuthRoutes = require("./admin/adminAuthRoutes")
+// CHANGED: removed -> const adminAuthRoutes = require("./admin/adminAuthRoutes") (admin uses the common login)
 const verificationRoutes = require("./admin/verificationRoutes") // CHANGED
 const adminRoutes = require("./admin/adminRoutes") // CHANGED
 const adminHospitalRoutes = require("./admin/adminHospitalRoutes") // CHANGED: admin works on one hospital's branches / departments / beds
@@ -19,6 +19,7 @@ const staffRoutes = require("./hospital/staffRoutes") // CHANGED: new staff rout
 const hospitalDoctorRoutes = require("./hospital/hospitalDoctorRoutes") // CHANGED: hospital adds / removes verified doctors
 const hospitalAppointmentRoutes = require("./hospital/hospitalAppointmentRoutes") // CHANGED: hospital Appointments (read-only)
 const hospitalReviewRoutes = require("./hospital/hospitalReviewRoutes") // CHANGED: hospital Reviews (read-only)
+const hospitalReportRoutes = require("./hospital/hospitalReportRoutes") // CHANGED: hospital Reports (read-only)
 const doctorRoutes = require("./doctor/doctorRoutes") // CHANGED: doctor application routes
 const doctorChamberRoutes = require("./doctor/chamberRoutes") // CHANGED: doctor chambers
 const doctorScheduleRoutes = require("./doctor/scheduleRoutes") // CHANGED: doctor schedule and slots
@@ -35,6 +36,12 @@ const patientHospitalRoutes = require("./patient/patientHospitalRoutes") // CHAN
 const patientMedicalRecordRoutes = require("./patient/medicalRecordRoutes") // CHANGED: patient Medical Records
 const patientFeedbackRoutes = require("./patient/feedbackRoutes") // CHANGED: patient Reviews
 const adminFeedbackRoutes = require("./admin/adminFeedbackRoutes") // CHANGED: admin moderates reviews
+const userManagementRoutes = require("./admin/userManagementRoutes") // CHANGED: admin Users page
+const adminAppointmentRoutes = require("./admin/adminAppointmentRoutes") // CHANGED: admin Appointments page
+const adminEmergencyRoutes = require("./admin/adminEmergencyRoutes") // CHANGED: admin Emergency page
+const adminBedAmbulanceRoutes = require("./admin/adminBedAmbulanceRoutes") // CHANGED: admin Beds and ambulances page
+const adminProfileRoutes = require("./admin/adminProfileRoutes") // CHANGED: admin Profile page
+const analyticsRoutes = require("./admin/analyticsRoutes") // CHANGED: admin Dashboard
 const patientNotificationRoutes = require("./patient/notificationRoutes") // CHANGED: patient Notifications
 const hospitalNotificationRoutes = require("./hospital/hospitalNotificationRoutes") // CHANGED: hospital Notifications
 const patientFavoriteRoutes = require("./patient/favoriteRoutes") // CHANGED: patient Saved
@@ -43,9 +50,22 @@ const doctorPatientRoutes = require("./doctor/patientRoutes") // CHANGED: doctor
 const doctorConsultationRoutes = require("./doctor/consultationRoutes") // CHANGED: doctor Consultations
 const doctorNotificationRoutes = require("./doctor/doctorNotificationRoutes") // doctor Notifications
 const doctorFollowUpRoutes = require("./doctor/followUpRoutes") // CHANGED: doctor Follow-ups
+const doctorReviewRoutes = require("./doctor/doctorReviewRoutes") // CHANGED: doctor Reviews (read-only)
+const doctorDashboardRoutes = require("./doctor/doctorDashboardRoutes") // CHANGED: doctor Dashboard
 const hospitalEmergencyRequestRoutes = require("./hospital/emergencyRequestRoutes") // CHANGED: patient requests to the ER
 const patientEmergencyRequestRoutes = require("./patient/patientEmergencyRequestRoutes") // CHANGED: patient sends ER requests
+const patientBloodRequestRoutes = require("./patient/bloodRequestRoutes") // CHANGED: patient sends blood requests
+const bloodBankPatientRequestRoutes = require("./bloodBank/patientBloodRequestRoutes") // CHANGED: patient -> blood bank
+const hospitalPatientBloodRequestRoutes = require("./hospital/hospitalPatientBloodRequestRoutes") // CHANGED: patient -> hospital
+const donorBloodRequestRoutes = require("./donor/bloodRequestRoutes") // CHANGED: patient -> donor
+const cronRoutes = require("./cron/cronRoutes") // CHANGED: daily expiry
 const trackRoutes = require("./track/trackRoutes") // CHANGED: public ambulance tracking link
+const bloodBankRoutes = require("./bloodBank/bloodBankRoutes") // CHANGED: blood bank / camp verification
+const bloodInventoryRoutes = require("./bloodBank/bloodInventoryRoutes") // CHANGED: blood bank / camp inventory
+const bloodRequestRoutes = require("./bloodBank/bloodRequestRoutes") // CHANGED: blood bank / camp requests
+const bloodReportRoutes = require("./bloodBank/bloodReportRoutes") // CHANGED: blood bank / camp reports
+const bloodNotificationRoutes = require("./bloodBank/bloodNotificationRoutes") // CHANGED: blood bank / camp Notifications
+const hospitalBloodRequestRoutes = require("./hospital/hospitalBloodRequestRoutes") // CHANGED: hospital sends blood requests
 
 
 
@@ -53,11 +73,17 @@ const trackRoutes = require("./track/trackRoutes") // CHANGED: public ambulance 
 // app.js adds "/api" in front of all of these
 router.use("/auth", authRoutes) // /api/auth/...
 router.use("/user", userRoutes) // /api/user/...
-router.use("/admin/auth", adminAuthRoutes) // /api/admin/auth/...
+// CHANGED: removed -> router.use("/admin/auth", adminAuthRoutes) (admin uses /api/auth/login)
 router.use("/admin/verifications", verificationRoutes) // CHANGED: /api/admin/verifications/...
 router.use("/admin/hospitals/:userId", adminHospitalRoutes) // CHANGED: /api/admin/hospitals/:userId/... (keep above "/admin")
 router.use("/admin/doctors/:userId", adminDoctorRoutes) // CHANGED: /api/admin/doctors/:userId/... (keep above "/admin")
 router.use("/admin/reviews", adminFeedbackRoutes) // CHANGED: /api/admin/reviews/... (keep above "/admin")
+router.use("/admin/users", userManagementRoutes) // CHANGED: /api/admin/users/... (keep above "/admin")
+router.use("/admin/appointments", adminAppointmentRoutes) // CHANGED: /api/admin/appointments (keep above "/admin")
+router.use("/admin/emergency-cases", adminEmergencyRoutes) // CHANGED: /api/admin/emergency-cases (keep above "/admin")
+router.use("/admin/beds-ambulances", adminBedAmbulanceRoutes) // CHANGED: /api/admin/beds-ambulances (keep above "/admin")
+router.use("/admin/profile", adminProfileRoutes) // CHANGED: /api/admin/profile/... (keep above "/admin")
+router.use("/admin/dashboard", analyticsRoutes) // CHANGED: /api/admin/dashboard (keep above "/admin")
 router.use("/admin", adminRoutes) // CHANGED: /api/admin/hospitals/... (keep after the two above)
 router.use("/hospital/branches", branchRoutes) // CHANGED: /api/hospital/branches/... (put above "/hospital")
 router.use("/hospital/departments", departmentRoutes) // CHANGED: /api/hospital/departments/... (keep above "/hospital")
@@ -71,6 +97,9 @@ router.use("/hospital/reviews", hospitalReviewRoutes) // CHANGED: /api/hospital/
 router.use("/hospital/appointments", hospitalAppointmentRoutes) // CHANGED: /api/hospital/appointments (keep above "/hospital")
 router.use("/hospital/notifications", hospitalNotificationRoutes) // CHANGED: /api/hospital/notifications (keep above "/hospital")
 router.use("/hospital/emergency-requests", hospitalEmergencyRequestRoutes) // CHANGED: /api/hospital/emergency-requests (keep above "/hospital")
+router.use("/hospital/patient-blood-requests", hospitalPatientBloodRequestRoutes) // CHANGED: keep above "/hospital"
+router.use("/hospital/blood-requests", hospitalBloodRequestRoutes) // CHANGED: /api/hospital/blood-requests (keep above "/hospital")
+router.use("/hospital/reports", hospitalReportRoutes) // CHANGED: /api/hospital/reports (keep above "/hospital")
 router.use("/hospital", hospitalRoutes)
 router.use("/doctor/chambers", doctorChamberRoutes) // CHANGED: /api/doctor/chambers/... (keep above "/doctor")
 router.use("/doctor/appointments", doctorAppointmentRoutes) // CHANGED: /api/doctor/appointments/... (keep above "/doctor")
@@ -81,6 +110,8 @@ router.use("/doctor/schedule", doctorScheduleRoutes) // CHANGED: /api/doctor/sch
 router.use("/doctor/prescriptions", doctorPrescriptionRoutes) // CHANGED: /api/doctor/prescriptions/... (keep above "/doctor")
 router.use("/doctor/follow-ups", doctorFollowUpRoutes) // CHANGED: /api/doctor/follow-ups (keep above "/doctor")
 router.use("/doctor/notifications", doctorNotificationRoutes) // CHANGED: moved up - must be above "/doctor"
+router.use("/doctor/reviews", doctorReviewRoutes) // CHANGED: /api/doctor/reviews (keep above "/doctor")
+router.use("/doctor/dashboard", doctorDashboardRoutes) // CHANGED: keep above "/doctor"
 router.use("/doctor", doctorRoutes) // CHANGED: /api/doctor/verification (later doctor sub-routes go above this line)
 router.use("/patient/appointments", patientAppointmentRoutes) // CHANGED: /api/patient/appointments/... (keep above "/patient")
 router.use("/patient/dashboard", patientDashboardRoutes) // CHANGED: /api/patient/dashboard (keep above "/patient")
@@ -94,11 +125,22 @@ router.use("/patient/reviews", patientFeedbackRoutes) // CHANGED: /api/patient/r
 router.use("/patient/notifications", patientNotificationRoutes) // CHANGED: /api/patient/notifications/... (keep above "/patient")
 router.use("/patient/favorites", patientFavoriteRoutes) // CHANGED: /api/patient/favorites/... (keep above "/patient")
 router.use("/patient/emergency-requests", patientEmergencyRequestRoutes) // CHANGED: /api/patient/emergency-requests (keep above "/patient")
+router.use("/patient/blood-requests", patientBloodRequestRoutes) // CHANGED: /api/patient/blood-requests (keep above "/patient")
 router.use("/patient", patientRoutes) // CHANGED: /api/patient/profile (later patient sub-routes go above this line)
 
 
 
 
+
+router.use("/blood-bank/inventory", bloodInventoryRoutes) // CHANGED: /api/blood-bank/inventory (keep above "/blood-bank")
+router.use("/blood-bank/patient-requests", bloodBankPatientRequestRoutes) // CHANGED: keep above "/blood-bank"
+router.use("/blood-bank/requests", bloodRequestRoutes) // CHANGED: /api/blood-bank/requests (keep above "/blood-bank")
+router.use("/blood-bank/reports", bloodReportRoutes) // CHANGED: /api/blood-bank/reports (keep above "/blood-bank")
+router.use("/blood-bank/notifications", bloodNotificationRoutes) // CHANGED: keep above "/blood-bank"
+router.use("/blood-bank", bloodBankRoutes) // CHANGED: /api/blood-bank/verification (later blood-bank sub-routes go above this line)
+
+router.use("/donor/blood-requests", donorBloodRequestRoutes) // CHANGED
+router.use("/cron", cronRoutes) // CHANGED: /api/cron/expire-blood-requests
 
 router.use("/track", trackRoutes) // CHANGED: /api/track/:token (public, no login)
 

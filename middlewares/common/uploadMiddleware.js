@@ -29,6 +29,14 @@ const doctorDocumentsUpload = upload.fields([
   { name: "experienceCertificate", maxCount: 1 },
 ])
 
+// CHANGED: blood bank / camp verification PDFs, same keys as BloodBankDocumentKey in React
+const bloodBankDocumentsUpload = upload.fields([
+  { name: "licence", maxCount: 1 },
+  { name: "registrationCertificate", maxCount: 1 },
+  { name: "addressProof", maxCount: 1 },
+  { name: "nbtcCertificate", maxCount: 1 },
+])
+
 // CHANGED: profile photo -> images only (the upload above allows PDF only)
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 
@@ -44,6 +52,8 @@ const imageUpload = multer({ storage, fileFilter: imageFilter, limits: { fileSiz
 // CHANGED: one photo, key "photo" -> req.file
 const doctorPhotoUpload = imageUpload.single("photo")
 const patientPhotoUpload = imageUpload.single("photo") // CHANGED: patient profile photo, same rules as doctor
+const bloodBankPhotoUpload = imageUpload.single("photo") // CHANGED: blood bank / camp profile photo, same rules as doctor
+const adminPhotoUpload = imageUpload.single("photo") // CHANGED: admin profile photo, same rules as patient
 
 // CHANGED: medical record -> PDF or image (the uploads above allow only one of the two)
 const RECORD_TYPES = ["application/pdf", ...IMAGE_TYPES]
@@ -60,6 +70,16 @@ const recordUpload = multer({ storage, fileFilter: recordFilter, limits: { fileS
 // CHANGED: one file, key "file" -> req.file
 const medicalRecordUpload = recordUpload.single("file")
 
+// CHANGED: patient blood request -> prescription + blood group test report (PDF or image)
+// 2 MB each: both files go in one request and Vercel rejects a body over 4.5 MB
+const BLOOD_FILE_SIZE = 2 * 1024 * 1024
+const bloodFileUpload = multer({ storage, fileFilter: recordFilter, limits: { fileSize: BLOOD_FILE_SIZE } })
+
+const bloodRequestFilesUpload = bloodFileUpload.fields([
+  { name: "prescription", maxCount: 1 },
+  { name: "testReport", maxCount: 1 },
+])
+
 // CHANGED: hospital profile photos -> images only, key "photos" -> req.files (array)
 const HOSPITAL_PHOTO_LIMIT = 5 // same number as HOSPITAL_PHOTO_LIMIT in React
 const hospitalPhotosUpload = imageUpload.array("photos", HOSPITAL_PHOTO_LIMIT)
@@ -67,9 +87,13 @@ const hospitalPhotosUpload = imageUpload.array("photos", HOSPITAL_PHOTO_LIMIT)
 module.exports = {
   hospitalDocumentsUpload,
   doctorDocumentsUpload,
+  bloodBankDocumentsUpload, // CHANGED: blood bank / camp verification
   doctorPhotoUpload,
   patientPhotoUpload,
+  bloodBankPhotoUpload, // CHANGED
   medicalRecordUpload, // CHANGED: patient medical records
   hospitalPhotosUpload, // CHANGED: hospital profile photos
   HOSPITAL_PHOTO_LIMIT, // CHANGED: used by the controller to check the total
+  adminPhotoUpload, // CHANGED: admin profile photo
+  bloodRequestFilesUpload, // CHANGED: patient blood request files
 }

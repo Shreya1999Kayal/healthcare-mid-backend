@@ -136,9 +136,8 @@ class AuthController {
     }
 
     // 3. Account checks (only after the password is correct)
-    if (user.role === ROLES.ADMIN) {
-      return sendError(res, STATUS.FORBIDDEN, "Admin must login from the admin login page.")
-    }
+    // CHANGED: removed the "Admin must login from the admin login page" block,
+    // so admin now logs in here like every other role
     if (user.isBlocked || !user.isActive) {
       // CHANGED: clear message for an account the admin turned off
       return sendError(res, STATUS.FORBIDDEN, "Your account is inactive. Please contact the admin.", {

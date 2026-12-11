@@ -15,7 +15,6 @@ const branchSchema = new mongoose.Schema(
     manager: { type: String, required: true, trim: true, maxlength: 50 },
     beds: { type: Number, required: true, min: 1 },
     emergency24x7: { type: Boolean, default: false },
-    erAccepting: { type: Boolean, default: true }, // CHANGED: ER status per branch (false = diverting ambulances)
     lat: { type: Number, min: -90, max: 90, default: null }, // CHANGED: ER location (map pin), null = not set
     lng: { type: Number, min: -180, max: 180, default: null }, // CHANGED
     isMain: { type: Boolean, default: false }, // main branch can't be deleted or turned off

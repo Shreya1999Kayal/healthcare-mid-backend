@@ -11,44 +11,86 @@ const {
 } = require("../../utils/constants.utils.js")
 const { createNotification } = require("../../services/common/notificationService") // CHANGED: in-app notifications
 const { updateDoctorRating } = require("../../services/doctor/ratingService")
+// CHANGED: at the top, with the other requires (search by patient / doctor name)
+const User = require("../../models/user/User")
+const Doctor = require("../../models/doctor/Doctor")
 
 // CHANGED: new file, admin moderates patient reviews
 class AdminFeedbackController {
-  // ================= LIST (?status=pending &targetType=hospital) =================
+  // ================= LIST (?status=pending &targetType=hospital &search=kind) =================
+  // CHANGED: search added, stats added, rows sent in the frontend AdminFeedback shape
   getFeedbacks = async (req, res) => {
+    const { status, targetType, search } = req.query
     const filter = {}
-    if (req.query.status) {
-      filter.status = req.query.status
+
+    if (Object.values(APPROVAL_STATUS).includes(status)) {
+      filter.status = status
     }
-    // CHANGED: filter by doctor / hospital
-    if (req.query.targetType === REVIEW_TARGETS.HOSPITAL) {
+
+    // filter by doctor / hospital (old reviews have no targetType = doctor)
+    if (targetType === REVIEW_TARGETS.HOSPITAL) {
       filter.targetType = REVIEW_TARGETS.HOSPITAL
-    } else if (req.query.targetType === REVIEW_TARGETS.DOCTOR) {
+    } else if (targetType === REVIEW_TARGETS.DOCTOR) {
       filter.targetType = { $ne: REVIEW_TARGETS.HOSPITAL }
     }
 
+    // CHANGED: the text matches the comment, the patient name, the doctor name or the hospital name
+    if (search && search.trim()) {
+      const text = search.trim()
+      const users = await User.find({ name: { $regex: text, $options: "i" } }).select("_id")
+      const userIds = users.map((user) => user._id)
+      const doctors = await Doctor.find({ userId: { $in: userIds } }).select("_id")
+      const hospitals = await Hospital.find({ hospitalName: { $regex: text, $options: "i" } }).select("_id")
+
+      filter.$or = [
+        { comment: { $regex: text, $options: "i" } },
+        { patientId: { $in: userIds } },
+        // doctor name only for doctor reviews (a hospital review also stores the doctor seen)
+        { targetType: { $ne: REVIEW_TARGETS.HOSPITAL }, doctorId: { $in: doctors.map((doctor) => doctor._id) } },
+        { hospitalId: { $in: hospitals.map((hospital) => hospital._id) } },
+      ]
+    }
+
     const feedbacks = await Feedback.find(filter)
-      .populate("patientId", "name email")
-      .populate({ path: "doctorId", select: "specialisation userId", populate: { path: "userId", select: "name" } })
-      .populate("hospitalId", "hospitalName") // CHANGED
-      .sort({ createdAt: -1 })
+      .populate("patientId", "name")
+      .populate({ path: "doctorId", select: "userId", populate: { path: "userId", select: "name" } })
+      .populate("hospitalId", "hospitalName")
+      .sort({ createdAt: -1 }) // newest first
 
-    const list = feedbacks.map((item) => ({
-      _id: item._id,
-      targetType: item.targetType === REVIEW_TARGETS.HOSPITAL ? REVIEW_TARGETS.HOSPITAL : REVIEW_TARGETS.DOCTOR, // CHANGED
-      patientName: item.patientId ? item.patientId.name : "",
-      patientEmail: item.patientId ? item.patientId.email : "",
-      doctorName: item.doctorId && item.doctorId.userId ? item.doctorId.userId.name : "",
-      specialisation: item.doctorId ? item.doctorId.specialisation : "",
-      hospitalName: item.hospitalId ? item.hospitalId.hospitalName : "", // CHANGED
-      rating: item.rating,
-      comment: item.comment,
-      status: item.status,
-      adminNote: item.adminNote,
-      createdAt: item.createdAt,
-    }))
+    // CHANGED: "2026-11-25T10:00:00Z" -> "2026-11-25" (formatAdminDate on the frontend reads this)
+    const toDay = (date) => (date ? date.toISOString().slice(0, 10) : "")
 
-    return sendSuccess(res, STATUS.OK, "Reviews fetched successfully.", { feedbacks: list })
+    // CHANGED: same fields as the frontend AdminFeedback type
+    const list = feedbacks.map((item) => {
+      const isHospital = item.targetType === REVIEW_TARGETS.HOSPITAL
+      let targetName = "Removed"
+      if (isHospital && item.hospitalId) targetName = item.hospitalId.hospitalName
+      if (!isHospital && item.doctorId && item.doctorId.userId) targetName = "Dr. " + item.doctorId.userId.name
+
+      return {
+        id: item._id.toString(),
+        author: item.patientId ? item.patientId.name : "Deleted user",
+        target: isHospital ? REVIEW_TARGETS.HOSPITAL : REVIEW_TARGETS.DOCTOR,
+        targetId: isHospital ? (item.hospitalId ? item.hospitalId._id.toString() : "") : (item.doctorId ? item.doctorId._id.toString() : ""),
+        targetName,
+        rating: item.rating,
+        comment: item.comment,
+        postedOn: toDay(item.createdAt),
+        status: item.status,
+        reviewedOn: toDay(item.reviewedOn),
+        adminRemarks: item.adminNote,
+      }
+    })
+
+    // CHANGED: cards + tab counts count ALL reviews (not only the filtered list)
+    const countOf = (value) => Feedback.countDocuments({ status: value })
+    const stats = {
+      pending: await countOf(APPROVAL_STATUS.PENDING),
+      approved: await countOf(APPROVAL_STATUS.APPROVED),
+      rejected: await countOf(APPROVAL_STATUS.REJECTED),
+    }
+
+    return sendSuccess(res, STATUS.OK, "Reviews fetched successfully.", { feedbacks: list, stats })
   }
 
   // ================= APPROVE / REJECT =================

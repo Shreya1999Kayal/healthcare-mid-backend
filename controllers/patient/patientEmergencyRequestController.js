@@ -78,9 +78,6 @@ class PatientEmergencyRequestController {
     if (!branch) {
       return sendError(res, STATUS.NOT_FOUND, "Emergency branch not found.")
     }
-    if (!branch.erAccepting) {
-      return sendError(res, STATUS.BAD_REQUEST, `${branch.name} is not accepting patients right now. Please try another hospital.`)
-    }
 
     // Ambulance: needs a free ambulance + patient location
     if (type === EMERGENCY_REQUEST_TYPES.AMBULANCE) {

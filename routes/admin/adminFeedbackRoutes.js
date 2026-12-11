@@ -22,9 +22,10 @@ router.use(authMiddleware, authorizeRoles(ROLES.ADMIN))
  *     parameters:
  *       - { in: query, name: status, schema: { type: string, enum: [pending, approved, rejected] } }
  *       - { in: query, name: targetType, schema: { type: string, enum: [doctor, hospital] } }
+ *       - { in: query, name: search, schema: { type: string, example: "kind" } } # CHANGED
  *     responses:
  *       200:
- *         description: data.feedbacks
+ *         description: data.feedbacks, data.stats # CHANGED
  */
 router.get("/", AdminFeedbackController.getFeedbacks)
 

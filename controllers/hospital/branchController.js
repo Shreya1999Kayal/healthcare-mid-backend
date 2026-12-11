@@ -13,7 +13,6 @@ const toBranchData = (branch) => ({
   manager: branch.manager,
   beds: branch.beds,
   emergency24x7: branch.emergency24x7,
-  erAccepting: branch.erAccepting, // CHANGED: so the Emergency page can show each branch's ER status
   lat: branch.lat ?? null, // CHANGED: for the map picker on the Branches page
   lng: branch.lng ?? null, // CHANGED
   isMain: branch.isMain,

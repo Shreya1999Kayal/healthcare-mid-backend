@@ -115,11 +115,6 @@ class EmergencyController {
 
     const isAmbulance = arrivalMode === ARRIVAL_MODES.AMBULANCE
 
-    // Diverting branch takes no new ambulances (walk-ins are still seen)
-    if (isAmbulance && !branch.erAccepting) {
-      return sendError(res, STATUS.BAD_REQUEST, `${branch.name} is diverting ambulances right now.`)
-    }
-
     if (isAmbulance && !ambulanceId && !ambulanceNo) {
       return sendError(res, STATUS.BAD_REQUEST, "Pick our ambulance or write the ambulance number.")
     }
@@ -310,27 +305,6 @@ class EmergencyController {
     return sendSuccess(res, STATUS.OK, `${item.patient}: ${status.replace("-", " ")}.`, {
       emergencyCase: toCaseData(item),
     })
-  }
-
-  // ================= ER STATUS PER BRANCH =================
-  changeErStatus = async (req, res) => {
-    const branch = await Branch.findOne({ _id: req.params.id, hospitalId: req.hospital._id })
-    if (!branch) {
-      return sendError(res, STATUS.NOT_FOUND, "Branch not found.")
-    }
-
-    if (branch.status !== BRANCH_STATUS.ACTIVE) {
-      return sendError(res, STATUS.BAD_REQUEST, "Turn the branch on first.")
-    }
-
-    branch.erAccepting = req.body.accepting
-    await branch.save()
-
-    const message = branch.erAccepting
-      ? `${branch.name} is accepting patients again.`
-      : `${branch.name} set to diverting.`
-
-    return sendSuccess(res, STATUS.OK, message, { id: branch._id, erAccepting: branch.erAccepting })
   }
 }
 

@@ -10,5 +10,15 @@ const rejectSchema = Joi.object({
   }),
 })
 
+// CHANGED: admin Profile - only name can change (email / phone are read-only). Same rule as the User model
+const adminProfileSchema = Joi.object({
+  name: Joi.string().trim().min(2).max(50).required().messages({
+    "string.empty": "Name is required",
+    "string.min": "Name must be at least 2 characters",
+    "string.max": "Name cannot exceed 50 characters",
+    "any.required": "Name is required",
+  }),
+})
+
 // CHANGED: hospitalStatusSchema removed (active / inactive is a toggle, no body)
-module.exports = { rejectSchema }
+module.exports = { rejectSchema, adminProfileSchema } // CHANGED: + adminProfileSchema

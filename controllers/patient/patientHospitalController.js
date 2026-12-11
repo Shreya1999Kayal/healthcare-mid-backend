@@ -33,8 +33,8 @@ const VISIBLE_DOCTOR_USER = {
 // Same id check for every list
 const sameId = (a, b) => String(a) === String(b)
 
-// ER is open if any active branch is 24x7 AND accepting
-const hasOpenEmergency = (branches) => branches.some((branch) => branch.emergency24x7 && branch.erAccepting)
+// ER is open if any active branch is 24x7
+const hasOpenEmergency = (branches) => branches.some((branch) => branch.emergency24x7)
 
 // free beds = total - occupied of every ward
 const countFreeBeds = (wards) => wards.reduce((sum, ward) => sum + Math.max(0, ward.total - ward.occupied), 0)
@@ -104,7 +104,7 @@ class PatientHospitalController {
 
     // 3. departments / branches / wards of all of them (one query each)
     const departments = await Department.find({ hospitalId: { $in: hospitalIds }, status: DEPARTMENT_STATUS.OPEN }).select("hospitalId name")
-    const branches = await Branch.find({ hospitalId: { $in: hospitalIds }, status: BRANCH_STATUS.ACTIVE }).select("hospitalId emergency24x7 erAccepting")
+    const branches = await Branch.find({ hospitalId: { $in: hospitalIds }, status: BRANCH_STATUS.ACTIVE }).select("hospitalId emergency24x7")
     const wards = await HospitalBed.find({ hospitalId: { $in: hospitalIds } }).select("hospitalId total occupied")
 
     // 4. join, then search + department + emergency + beds filters
@@ -171,7 +171,7 @@ class PatientHospitalController {
       .select("name head floor phone opdTimings services")
       .sort({ name: 1 })
     const branches = await Branch.find({ hospitalId: hospital._id, status: BRANCH_STATUS.ACTIVE })
-      .select("name city address pincode phone emergency24x7 erAccepting isMain")
+      .select("name city address pincode phone emergency24x7 isMain")
       .sort({ isMain: -1, name: 1 })
     const wards = await HospitalBed.find({ hospitalId: hospital._id }).select("category total occupied")
 
@@ -225,7 +225,7 @@ class PatientHospitalController {
           address: item.address,
           pincode: item.pincode,
           phone: item.phone,
-          emergency: item.emergency24x7 && item.erAccepting,
+          emergency: item.emergency24x7,
           isMain: item.isMain,
         })),
         beds: groupBedsByCategory(wards),

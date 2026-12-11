@@ -70,15 +70,9 @@ const emergencyStatusSchema = Joi.object({
   note: Joi.string().trim().max(200).allow("").default(""),
 })
 
-// CHANGED: ER accepting / diverting for one branch
-const erStatusSchema = Joi.object({
-  accepting: Joi.boolean().required().messages({ "any.required": "accepting is required" }),
-})
-
 module.exports = {
   emergencyCaseSchema,
   emergencyEditSchema,
   emergencyAssignSchema,
   emergencyStatusSchema,
-  erStatusSchema,
 }

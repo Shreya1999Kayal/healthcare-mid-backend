@@ -30,12 +30,14 @@ const options = {
       { name: "Hospital - Emergency", description: "Hospital manages its own emergency cases" }, // CHANGED
       { name: "Hospital - Staff", description: "Hospital manages its own staff" }, // CHANGED
       { name: "Hospital - Profile", description: "Approved hospital edits the details patients see" }, // CHANGED
+      { name: "Hospital - Reports", description: "Approved hospital sees its reports and analytics" }, // CHANGED
       { name: "Doctor - Application", description: "Doctor sends details for admin approval" }, // CHANGED
       { name: "Doctor - Profile", description: "Approved doctor edits the details patients see" }, // CHANGED
       { name: "Doctor - Chambers", description: "Approved doctor manages hospitals and clinics where it sees patients" }, // CHANGED
       { name: "Doctor - Schedule and Slots", description: "Approved doctor sets weekly hours, leaves and special days per chamber" }, // CHANGED
       { name: "Admin - Verification", description: "Admin approves or rejects applications" }, // CHANGED
       { name: "Admin - Hospitals", description: "Admin manages approved hospitals" }, // CHANGED
+      { name: "Admin - Dashboard", description: "Admin dashboard counts and charts" }, // CHANGED
       { name: "Patient - Payments", description: "Patient pays for a booking with Razorpay" }, // CHANGED: payment routes tag
     ],
     components: {
@@ -470,11 +472,6 @@ const options = {
             note: { type: "string", example: "" },
           },
         },
-        ErStatusRequest: {
-          type: "object",
-          required: ["accepting"],
-          properties: { accepting: { type: "boolean", example: false } },
-        },
         // CHANGED
         RejectRequest: {
           type: "object",
@@ -493,19 +490,81 @@ const options = {
     },
   },
   // Files that contain the @swagger comments
+  // CHANGED: every route file with code is listed (48 were missing, so their APIs didn't show in Swagger)
   apis: [
+    // user
     path.join(__dirname, "../routes/user/authRoutes.js"),
     path.join(__dirname, "../routes/user/userRoutes.js"),
+
+    // admin
     path.join(__dirname, "../routes/admin/adminAuthRoutes.js"),
-    path.join(__dirname, "../routes/hospital/hospitalRoutes.js"), // CHANGED: so Swagger reads hospital routes
-    path.join(__dirname, "../routes/hospital/branchRoutes.js"), // CHANGED
-    path.join(__dirname, "../routes/hospital/departmentRoutes.js"), // CHANGED: was missing, departments didn't show in Swagger
-    path.join(__dirname, "../routes/hospital/hospitalBedRoutes.js"), // CHANGED: beds and ICU
-    path.join(__dirname, "../routes/hospital/ambulanceRoutes.js"), // CHANGED: was missing, ambulances didn't show in Swagger
-    path.join(__dirname, "../routes/hospital/emergencyRoutes.js"), // CHANGED: emergency
-    path.join(__dirname, "../routes/admin/verificationRoutes.js"), // CHANGED
-    path.join(__dirname, "../routes/admin/adminRoutes.js"), // CHANGED
-    path.join(__dirname, "../routes/patient/paymentRoutes.js"), // CHANGED: so Swagger shows payment routes
+    path.join(__dirname, "../routes/admin/verificationRoutes.js"),
+    path.join(__dirname, "../routes/admin/adminRoutes.js"),
+    path.join(__dirname, "../routes/admin/adminHospitalRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/adminDoctorRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/adminFeedbackRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/userManagementRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/adminAppointmentRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/adminEmergencyRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/adminBedAmbulanceRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/adminProfileRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/admin/analyticsRoutes.js"), // CHANGED: admin Dashboard
+
+    // hospital
+    path.join(__dirname, "../routes/hospital/hospitalRoutes.js"),
+    path.join(__dirname, "../routes/hospital/branchRoutes.js"),
+    path.join(__dirname, "../routes/hospital/departmentRoutes.js"),
+    path.join(__dirname, "../routes/hospital/hospitalBedRoutes.js"),
+    path.join(__dirname, "../routes/hospital/ambulanceRoutes.js"),
+    path.join(__dirname, "../routes/hospital/emergencyRoutes.js"),
+    path.join(__dirname, "../routes/hospital/emergencyRequestRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/staffRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/hospitalDoctorRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/hospitalAppointmentRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/hospitalBloodRequestRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/hospitalBloodStockRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/hospitalNotificationRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/hospitalReportRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/hospital/hospitalReviewRoutes.js"), // CHANGED
+
+    // doctor
+    path.join(__dirname, "../routes/doctor/doctorRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/chamberRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/scheduleRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/appointmentRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/queueRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/patientRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/consultationRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/prescriptionRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/followUpRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/doctorNotificationRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/doctorReviewRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/doctor/doctorDashboardRoutes.js"), // CHANGED
+
+    // patient
+    path.join(__dirname, "../routes/patient/paymentRoutes.js"),
+    path.join(__dirname, "../routes/patient/patientRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/patientDoctorRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/appointmentRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/patientDashboardRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/prescriptionRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/medicalRecordRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/patientHospitalRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/patientEmergencyRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/patientEmergencyRequestRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/feedbackRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/notificationRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/favoriteRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/patient/bloodRequestRoutes.js"), // CHANGED
+
+    // blood bank / camp
+    path.join(__dirname, "../routes/bloodBank/bloodBankRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/bloodBank/bloodInventoryRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/bloodBank/bloodRequestRoutes.js"), // CHANGED
+    path.join(__dirname, "../routes/bloodBank/bloodReportRoutes.js"), // CHANGED
+
+    // public driver tracking
+    path.join(__dirname, "../routes/track/trackRoutes.js"), // CHANGED
   ],
 }
 

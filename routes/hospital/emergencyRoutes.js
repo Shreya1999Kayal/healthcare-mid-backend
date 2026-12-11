@@ -12,7 +12,6 @@ const {
   emergencyEditSchema,
   emergencyAssignSchema,
   emergencyStatusSchema,
-  erStatusSchema,
 } = require("../../validators/hospital/emergencyValidator")
 const { ROLES } = require("../../utils/constants.utils.js")
 
@@ -70,40 +69,6 @@ router.get("/", EmergencyController.getCases)
  *         $ref: "#/components/responses/NotFound"
  */
 router.post("/", validate(emergencyCaseSchema), EmergencyController.createCase)
-
-/**
- * @swagger
- * /api/hospital/emergency/branches/{id}/er-status:
- *   patch:
- *     tags: [Hospital - Emergency]
- *     summary: Accepting / diverting for one branch
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/ErStatusRequest"
- *     responses:
- *       200:
- *         description: Changed
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/SuccessResponse"
- *       400:
- *         $ref: "#/components/responses/BadRequest"
- *       404:
- *         $ref: "#/components/responses/NotFound"
- */
-router.patch("/branches/:id/er-status", validate(erStatusSchema), EmergencyController.changeErStatus) // CHANGED: keep above "/:id" routes
 
 /**
  * @swagger

@@ -1,8 +1,10 @@
 require("dotenv").config() // MUST be the first line, so every file can read .env
 
+const http = require("http") // CHANGED: built into Node - Socket.IO needs the raw http server
 const app = require("./app")
 const connectDB = require("./config/db")
 const redis = require("./config/redis")
+const { initSocket } = require("./config/socket") // CHANGED
 
 const PORT = process.env.PORT || 5000
 
@@ -20,7 +22,10 @@ const startServer = async () => {
     process.exit(1)
   }
 
-  app.listen(PORT, () => {
+  const server = http.createServer(app) // CHANGED: was app.listen
+  initSocket(server) // CHANGED: attach Socket.IO to the same server/port
+
+  server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`)
     console.log(`Swagger docs on http://localhost:${PORT}/api-docs`)
   })

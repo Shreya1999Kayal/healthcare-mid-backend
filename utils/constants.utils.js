@@ -82,6 +82,9 @@ const AMBULANCE_STATUS = {
   MAINTENANCE: "maintenance",
 }
 
+// CHANGED: admin Beds page - ICU free at or below this % = critical
+const ICU_CRITICAL_PERCENT = 20
+
 const AMBULANCE_EQUIPMENT = [
   "Oxygen cylinder", "Stretcher", "First aid kit", "Defibrillator", "Ventilator", "Cardiac monitor", "Incubator",
 ]
@@ -97,6 +100,28 @@ const BLOOD_STOCK_ACTIONS = {
 
 // CHANGED: this many units or fewer shows "Low" (same as LOW_STOCK_LIMIT in React)
 const BLOOD_LOW_LIMIT = 3
+
+// CHANGED: blood bank / camp inventory – default "Low stock" limit (same as DEFAULT_LOW_STOCK_LIMIT in React)
+const BLOOD_INVENTORY_LOW_LIMIT = 5
+
+// CHANGED: blood requests (hospital -> blood bank)
+const BLOOD_REQUEST_STATUS = {
+  REQUESTED: "requested", // sent by hospital
+  ACCEPTED: "accepted", // units reserved in the bank
+  REJECTED: "rejected",
+  DELIVERED: "delivered", // units left the bank, added to hospital stock
+  CANCELLED: "cancelled", // cancelled by hospital
+}
+const BLOOD_COMPONENTS = ["whole-blood", "prbc", "platelets", "plasma"] // same as React bloodComponentLabels
+const BLOOD_REQUEST_URGENCY = ["normal", "urgent", "emergency"]
+const BLOOD_REQUEST_UNITS_MAX = 10
+const BLOOD_REQUEST_NOTE_MAX = 300
+
+// CHANGED: who sent a blood request
+const BLOOD_REQUESTER = {
+  HOSPITAL: "hospital",
+  PATIENT: "patient",
+}
 
 // CHANGED: roles that need admin approval (patient and admin don't)
 const REVIEW_ROLES = [ROLES.DOCTOR, ROLES.HOSPITAL, ROLES.BLOOD_BANK, ROLES.CAMP, ROLES.DONOR]
@@ -253,6 +278,7 @@ const NOTIFICATION_TYPES = {
   SYSTEM: "system",
   CANCELLATION: "cancellation", // CHANGED: doctor - patient cancelled
   RESCHEDULE: "reschedule", // CHANGED: doctor - patient moved the booking
+  STOCK: "stock", // CHANGED: blood bank "O- is out of stock" / "low" alerts
 }
 const NOTIFICATION_LIST_LIMIT = 50 // CHANGED: newest 50 only
 
@@ -322,7 +348,71 @@ const TRIP_PHASES = {
   TO_HOSPITAL: "to-hospital",
 }
 
+// CHANGED: hospital Reports periods (same values as reportPeriods in React)
+const REPORT_PERIODS = ["week", "month", "year"]
+
+// CHANGED: patient blood request -> hospitals / blood banks / donors
+const BLOOD_REQUEST_FEE = 30 // ₹ per provider
+const BLOOD_REFUND_AMOUNT = 25 // ₹ back when a provider doesn't accept (Seva keeps ₹5)
+const BLOOD_UNIT_PRICE = 20 // CHANGED: ₹ per unit, charged once per request (not per provider)
+const BLOOD_REPLY_DAYS = 7 // CHANGED: was 24 hours - provider must reply within 7 days
+const BLOOD_UNPAID_DELETE_MINUTES = 60 // unpaid request is deleted after this
+const BLOOD_TARGETS_MAX = 10 // max providers in one request
+
+const BLOOD_TARGET_TYPES = {
+  HOSPITAL: "hospital",
+  BLOOD_BANK: "bloodBank", // blood bank + camp
+  DONOR: "donor",
+}
+
+// whole request (one form)
+const PATIENT_BLOOD_STATUS = {
+  AWAITING_PAYMENT: "awaitingPayment",
+  WAITING: "waiting", // paid, waiting for a provider
+  ACCEPTED: "accepted",
+  DISPATCHED: "dispatched",
+  DELIVERED: "delivered",
+  CLOSED: "closed", // nobody accepted
+}
+
+// one provider row
+const BLOOD_TARGET_STATUS = {
+  PENDING: "pending",
+  ACCEPTED: "accepted",
+  DISPATCHED: "dispatched",
+  DELIVERED: "delivered",
+  REJECTED: "rejected",
+  CANCELLED: "cancelled", // by patient
+  AUTO_CANCELLED: "autoCancelled", // another provider accepted
+  EXPIRED: "expired", // no reply in 24 hours
+}
+
+const REFUND_STATUS = {
+  NONE: "none",
+  PROCESSING: "processing",
+  REFUNDED: "refunded",
+  FAILED: "failed",
+}
+
+// CHANGED: what a payment is for
+const PAYMENT_TYPES = {
+  APPOINTMENT: "appointment",
+  BLOOD_REQUEST: "bloodRequest",
+}
+
 module.exports = {
+  BLOOD_REQUEST_FEE, // CHANGED: patient blood request
+  BLOOD_REFUND_AMOUNT, // CHANGED
+  BLOOD_UNIT_PRICE, // CHANGED
+  BLOOD_REPLY_DAYS, // CHANGED: was BLOOD_REPLY_HOURS
+  BLOOD_UNPAID_DELETE_MINUTES, // CHANGED
+  BLOOD_TARGETS_MAX, // CHANGED
+  BLOOD_TARGET_TYPES, // CHANGED
+  PATIENT_BLOOD_STATUS, // CHANGED
+  BLOOD_TARGET_STATUS, // CHANGED
+  REFUND_STATUS, // CHANGED
+  PAYMENT_TYPES, // CHANGED
+  REPORT_PERIODS, // CHANGED: hospital Reports
   ROLES,
   REGISTER_ROLES,
   APPROVAL_STATUS,
@@ -344,9 +434,17 @@ module.exports = {
   AMBULANCE_TYPES, // CHANGED
   AMBULANCE_STATUS, // CHANGED
   AMBULANCE_EQUIPMENT, // CHANGED
+  ICU_CRITICAL_PERCENT, // CHANGED: admin Beds and ambulances
   BLOOD_GROUPS, // CHANGED: blood stock
   BLOOD_STOCK_ACTIONS, // CHANGED: blood stock
   BLOOD_LOW_LIMIT, // CHANGED: blood stock
+  BLOOD_INVENTORY_LOW_LIMIT, // CHANGED: blood bank / camp inventory
+  BLOOD_REQUEST_STATUS, // CHANGED: blood requests
+  BLOOD_COMPONENTS, // CHANGED
+  BLOOD_REQUEST_URGENCY, // CHANGED
+  BLOOD_REQUEST_UNITS_MAX, // CHANGED
+  BLOOD_REQUEST_NOTE_MAX, // CHANGED
+  BLOOD_REQUESTER, // CHANGED: hospital or patient blood request
   EMERGENCY_PRIORITIES, // CHANGED: used by the emergency model and validator
   EMERGENCY_CASE_TYPES, // CHANGED
   ARRIVAL_MODES, // CHANGED

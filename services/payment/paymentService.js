@@ -8,6 +8,7 @@ const {
   PAYMENT_STATUS,
   PAYMENT_HOLD_MINUTES,
   CHAMBER_TYPES, // CHANGED: receipt shows hospital name or clinic name
+  PAYMENT_TYPES, // CHANGED: blood payments in the history
 } = require("../../utils/constants.utils.js")
 
 // CHANGED: new file, shared payment helpers
@@ -172,6 +173,9 @@ const toPaymentData = (payment) => {
       ? { name: doctor.userId ? doctor.userId.name : "", specialisation: doctor.specialisation }
       : null,
     patient: patient ? { name: patient.name, email: patient.email } : null,
+    type: payment.type || PAYMENT_TYPES.APPOINTMENT, // CHANGED: appointment | bloodRequest
+    refundedAmount: payment.refundedAmount || 0, // CHANGED: ₹ refunded so far
+    bloodRequestId: payment.bloodRequestId || null, // CHANGED
   }
 }
 
@@ -184,4 +188,5 @@ module.exports = {
   refundAppointment,
   PAYMENT_POPULATE, // CHANGED
   toPaymentData, // CHANGED
+  capturePayment, // CHANGED: blood request verify + refunds use it
 }

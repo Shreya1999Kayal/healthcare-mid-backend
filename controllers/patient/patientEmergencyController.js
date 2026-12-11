@@ -38,7 +38,6 @@ const toBranchData = (branch) => ({
   address: branch.address,
   pincode: branch.pincode,
   phone: branch.phone,
-  erAccepting: branch.erAccepting,
   lat: branch.lat ?? null, // CHANGED: patient map pin + Get directions
   lng: branch.lng ?? null, // CHANGED
 })
@@ -72,7 +71,6 @@ const toEmergencyHospital = (hospital, branches, wards, ambulances) => {
     beds,
     totalFreeBeds: beds.reduce((sum, bed) => sum + bed.free, 0),
     ambulancesAvailable: ambulances.length,
-    isAccepting: branches.some((branch) => branch.erAccepting), // at least one branch takes patients
   }
 }
 
@@ -106,7 +104,6 @@ class PatientEmergencyController {
   getEmergencyHospitals = async (req, res) => {
     const search = (req.query.search || "").trim().toLowerCase()
     const city = req.query.city || ""
-    const acceptingOnly = req.query.acceptingOnly === "true" // query values come as strings
 
     const visibleHospitalIds = await getVisibleHospitalIds()
     const hospitals = await getEmergencyHospitals(visibleHospitalIds)
@@ -114,15 +111,11 @@ class PatientEmergencyController {
     const result = hospitals.filter((hospital) => {
       if (search && !hospital.hospitalName.toLowerCase().includes(search)) return false
       if (city && !hospital.branches.some((branch) => branch.city === city)) return false
-      if (acceptingOnly && !hospital.isAccepting) return false
       return true
     })
 
-    // accepting hospitals first, then more free beds first
-    result.sort((a, b) => {
-      if (a.isAccepting !== b.isAccepting) return a.isAccepting ? -1 : 1
-      return b.totalFreeBeds - a.totalFreeBeds
-    })
+    // more free beds first
+    result.sort((a, b) => b.totalFreeBeds - a.totalFreeBeds)
 
     return sendSuccess(res, STATUS.OK, "Emergency hospitals fetched successfully.", {
       hospitals: result,

@@ -1,6 +1,7 @@
 const HospitalBloodStock = require("../../models/hospital/HospitalBloodStock")
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
 const { STATUS, BLOOD_GROUPS, BLOOD_STOCK_ACTIONS } = require("../../utils/constants.utils.js")
+const { notifyIfStockDropped } = require("../../services/blood/bloodInventoryService") // CHANGED: stock alert
 
 // CHANGED: "In stock" / "Low" / "Out" worked out from units
 const getStockStatus = (units, lowLimit) => {
@@ -49,8 +50,19 @@ class HospitalBloodStockController {
       return sendError(res, STATUS.BAD_REQUEST, `${bloodGroup} is already 0 units.`)
     }
 
+    const oldUnits = stock.units // CHANGED: remember for the stock alert
     stock.units = action === BLOOD_STOCK_ACTIONS.INCREASE ? stock.units + 1 : stock.units - 1
     await stock.save()
+
+    // CHANGED: "O- is out of stock" / "low" -> live to this hospital
+    await notifyIfStockDropped({
+      user: req.user,
+      group: bloodGroup,
+      before: oldUnits,
+      after: stock.units,
+      limit: stock.lowLimit,
+      link: "blood", // hospital sidebar section
+    })
 
     return sendSuccess(res, STATUS.OK, `${bloodGroup} is now ${stock.units} units.`, {
       bloodStock: toBloodStockData(stock),

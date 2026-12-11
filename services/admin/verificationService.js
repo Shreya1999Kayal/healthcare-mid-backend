@@ -1,5 +1,6 @@
 const Hospital = require("../../models/hospital/Hospital")
 const Doctor = require("../../models/doctor/Doctor") // CHANGED: doctor applications
+const BloodBank = require("../../models/bloodBank/BloodBank") // CHANGED: blood bank / camp applications
 const { ROLES } = require("../../utils/constants.utils.js")
 
 class VerificationService {
@@ -95,11 +96,54 @@ class VerificationService {
       .map((doctor) => this.toDoctorApplication(doctor))
   }
 
-  // CHANGED: hospitals + doctors in one list for the admin, newest first
+  // CHANGED: one blood bank / camp + its login account -> one row for the admin page
+  toBloodBankApplication(bank) {
+    const user = bank.userId
+    return {
+      id: bank._id,
+      applicantId: user._id,
+      role: user.role, // "bloodBank" or "camp"
+      name: bank.bankName,
+      city: bank.city,
+      status: user.approvalStatus,
+      submittedOn: bank.submittedOn,
+      reviewedOn: bank.reviewedOn,
+      adminRemarks: user.rejectionReason,
+      details: {
+        bankName: bank.bankName,
+        licenceNo: bank.licenceNo,
+        bankType: bank.bankType,
+        linkedHospital: bank.linkedHospital,
+        establishedYear: bank.establishedYear,
+        medicalOfficer: bank.medicalOfficer,
+        officerRegNo: bank.officerRegNo,
+        email: bank.email,
+        phone: bank.phone,
+        city: bank.city,
+        pincode: bank.pincode,
+        address: bank.address,
+      },
+      documents: bank.documents,
+    }
+  }
+
+  // CHANGED: every blood bank / camp that sent the form
+  async getBloodBankApplications() {
+    const banks = await BloodBank.find()
+      .populate({ path: "userId", select: "role approvalStatus rejectionReason isDeleted" })
+      .sort({ submittedOn: -1 })
+
+    return banks
+      .filter((bank) => bank.userId && !bank.userId.isDeleted)
+      .map((bank) => this.toBloodBankApplication(bank))
+  }
+
+  // CHANGED: hospitals + doctors + blood banks in one list for the admin, newest first
   async getAllApplications() {
     const hospitals = await this.getHospitalApplications()
     const doctors = await this.getDoctorApplications()
-    return [...hospitals, ...doctors].sort((a, b) => new Date(b.submittedOn) - new Date(a.submittedOn))
+    const bloodBanks = await this.getBloodBankApplications() // CHANGED
+    return [...hospitals, ...doctors, ...bloodBanks].sort((a, b) => new Date(b.submittedOn) - new Date(a.submittedOn))
   }
 
   // Has this account sent its verification form?
@@ -113,7 +157,12 @@ class VerificationService {
       const doctor = await Doctor.exists({ userId: user._id })
       return Boolean(doctor)
     }
-    return false // blood bank, camp and donor forms come later
+    // CHANGED: blood bank and camp use the same form
+    if (user.role === ROLES.BLOOD_BANK || user.role === ROLES.CAMP) {
+      const bank = await BloodBank.exists({ userId: user._id })
+      return Boolean(bank)
+    }
+    return false // donor form comes later
   }
 
   // Saves the review date on the role's own record
@@ -125,6 +174,10 @@ class VerificationService {
     // CHANGED: doctor application
     if (user.role === ROLES.DOCTOR) {
       await Doctor.updateOne({ userId: user._id }, { reviewedOn })
+    }
+    // CHANGED: blood bank / camp
+    if (user.role === ROLES.BLOOD_BANK || user.role === ROLES.CAMP) {
+      await BloodBank.updateOne({ userId: user._id }, { reviewedOn })
     }
     return reviewedOn
   }

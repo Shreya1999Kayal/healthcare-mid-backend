@@ -4,13 +4,20 @@ const Hospital = require("../../models/hospital/Hospital")
 const HospitalDoctor = require("../../models/hospital/HospitalDoctor") 
 const { ROLES, NOTIFICATION_TYPES, CHAMBER_TYPES } = require("../../utils/constants.utils.js") 
 const Doctor = require("../../models/doctor/Doctor") 
+const { getIO } = require("../../config/socket") // CHANGED: send notifications live through Socket.IO
 
 
 
 // If saving fails we only log it, the booking / payment must not fail because of a notification
 const createNotification = async ({ userId, role, type, message, link }) => {
   try {
-    await Notification.create({ userId, role, type, message, link })
+    const notification = await Notification.create({ userId, role, type, message, link }) // CHANGED: keep the saved doc
+
+    // CHANGED: send it live to that user's room (every notification type in Seva goes through here)
+    const io = getIO()
+    if (io) {
+      io.to(userId.toString()).emit("notification", toNotificationData(notification))
+    }
   } catch (error) {
     console.log("Error in createNotification - ", error.message)
   }
