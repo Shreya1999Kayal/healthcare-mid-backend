@@ -306,6 +306,17 @@ class ScheduleController {
       return sendError(res, STATUS.CONFLICT, "This chamber already has special hours on that date.")
     }
 
+    // CHANGED: same day + same hours as this chamber's weekly schedule changes nothing, so don't accept it
+    const weekDay = getWeekDay(date) // CHANGED: moved up from below, because it is needed here first
+    const mySchedule = await Schedule.findOne({ chamberId: chamber._id })
+    if (mySchedule && mySchedule.days.includes(weekDay) && mySchedule.start === start && mySchedule.end === end) {
+      return sendError(
+        res,
+        STATUS.CONFLICT,
+        `These are already your regular hours on ${weekDay} (${start} - ${end}). Choose different hours.`,
+      )
+    }
+
         // CHANGED: special hours can't clash with another chamber's special hours that day
     const otherSpecials = await SpecialSchedule.find({
       doctorId: req.doctor._id,
@@ -323,7 +334,7 @@ class ScheduleController {
     }
 
     // CHANGED: ...or with another chamber's weekly hours on that weekday
-    const weekDay = getWeekDay(date)
+    // CHANGED: removed "const weekDay = getWeekDay(date)" from here, it is now declared above
     const otherWeekly = await Schedule.find({
       doctorId: req.doctor._id,
       chamberId: { $ne: chamber._id },
