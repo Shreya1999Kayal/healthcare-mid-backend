@@ -65,6 +65,9 @@ const getChamberLabel = (chamber) => {
   return chamber.clinicName || chamber.hospitalId?.hospitalName || "another chamber" // CHANGED: Hospital model has hospitalName, not name
 }
 
+// CHANGED: "2027-01-10" -> "10-01-2027", so the error shows the date like the form does
+const formatDate = (date) => date.split("-").reverse().join("-")
+
 // same populate for every clash query
 const CHAMBER_POPULATE = {
   path: "chamberId",
@@ -202,6 +205,19 @@ class ScheduleController {
       leaveChamberId = chamber._id
     }
 
+    // CHANGED: leave can't cover a special day (leave wins, so the special day would do nothing)
+    const specialSearch = { doctorId: req.doctor._id, date: { $gte: from, $lte: to } }
+    if (leaveChamberId) specialSearch.chamberId = leaveChamberId // one chamber only; "all" checks every chamber
+
+    const specialInLeave = await SpecialSchedule.findOne(specialSearch).sort({ date: 1 }).populate(CHAMBER_POPULATE)
+    if (specialInLeave) {
+      return sendError(
+        res,
+        STATUS.CONFLICT,
+        `You have a special day on ${formatDate(specialInLeave.date)} at ${getChamberLabel(specialInLeave.chamberId)}. Remove it first, or choose other dates.`,
+      )
+    }
+
     // CHANGED: patients already booked -> ask the doctor first, nothing is saved yet
     const search = { doctorId: req.doctor._id, chamberId: leaveChamberId, from, to }
     const booked = await findLeaveBookings(search)
@@ -267,6 +283,21 @@ class ScheduleController {
     }
     if (toMinutes(end) <= toMinutes(start)) {
       return sendError(res, STATUS.BAD_REQUEST, "End time must be after the start time.")
+    }
+
+    // CHANGED: no special day while on leave (this chamber's leave or "all chambers" leave)
+    const leave = await Leave.findOne({
+      doctorId: req.doctor._id,
+      chamberId: { $in: [chamber._id, null] }, // null = all chambers
+      from: { $lte: date },
+      to: { $gte: date },
+    })
+    if (leave) {
+      return sendError(
+        res,
+        STATUS.CONFLICT,
+        `You are on leave from ${formatDate(leave.from)} to ${formatDate(leave.to)}. Remove the leave first, or choose another date.`,
+      )
     }
 
     // only one special day per chamber per date
