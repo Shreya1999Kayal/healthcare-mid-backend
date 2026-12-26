@@ -14,14 +14,23 @@ const {
   BLOOD_TARGET_TYPES,
   REFUND_STATUS,
   BLOOD_UNPAID_DELETE_MINUTES,
+  BLOOD_REPLY_DAYS,
 } = require("../../utils/constants.utils.js")
 
 // CHANGED: new file, shared helpers for patient blood requests (patient, hospital, blood bank, donor)
 
 const toDateText = (date) => (date ? new Date(date).toISOString().slice(0, 10) : "")
 
+// CHANGED: new - 21 days after payment, or end of the needed day (India), whichever is first
+// requiredBy is saved as 00:00 UTC = 5:30 AM India, so + 18.5 hours = midnight in India
+const getReplyDeadline = (requiredBy, paidAt) => {
+  const lastReplyDate = new Date(new Date(paidAt).getTime() + BLOOD_REPLY_DAYS * 24 * 60 * 60 * 1000)
+  const neededTill = new Date(new Date(requiredBy).getTime() + 18.5 * 60 * 60 * 1000)
+  return neededTill < lastReplyDate ? neededTill : lastReplyDate
+}
+
 // provider sees the patient's phone only after accepting
-const PHONE_STATUSES = [BLOOD_TARGET_STATUS.ACCEPTED, BLOOD_TARGET_STATUS.DISPATCHED, BLOOD_TARGET_STATUS.DELIVERED]
+const PHONE_STATUSES = [BLOOD_TARGET_STATUS.ACCEPTED, BLOOD_TARGET_STATUS.DISPATCHED, BLOOD_TARGET_STATUS.DELIVERED, BLOOD_TARGET_STATUS.DONATED]
 
 // ================= WHAT REACT GETS =================
 // one provider row (patient side)
@@ -37,6 +46,7 @@ const toTargetData = (target) => ({
   acceptedAt: target.acceptedAt,
   dispatchedAt: target.dispatchedAt,
   deliveredAt: target.deliveredAt,
+  donatedAt: target.donatedAt,
   endedAt: target.endedAt,
 })
 
@@ -45,6 +55,7 @@ const toRequestData = (request, targets) => ({
   id: request._id,
   patient: request.patient,
   hospitalName: request.hospitalName,
+  hospitalCity: request.hospitalCity || "",
   group: request.group,
   component: request.component,
   units: request.units,
@@ -78,6 +89,7 @@ const toProviderData = (target) => {
     patient: request.patient,
     patientPhone: showPhone && request.patientUserId ? request.patientUserId.phone : "",
     hospitalName: request.hospitalName,
+    hospitalCity: request.hospitalCity || "",
     group: request.group,
     component: request.component,
     units: request.units,
@@ -97,7 +109,8 @@ const toProviderData = (target) => {
 // provider sidebar section name in React
 const getProviderLink = (targetType) => {
   if (targetType === BLOOD_TARGET_TYPES.HOSPITAL) return "blood"
-  return "requests" // blood bank, camp, donor
+  if (targetType === BLOOD_TARGET_TYPES.DONOR) return "patient-requests" // CHANGED: donor route is patient-requests
+  return "requests" // blood bank, camp
 }
 
 const notifyPatient = async (request, message) => {
@@ -130,7 +143,7 @@ const getPaidPayment = async (request) => {
   return payment
 }
 
-// gives back ₹25 for one provider row (Seva keeps ₹5). Never throws: refund failure must not stop the action
+// gives back the full ₹20 provider fee. Never throws: refund failure must not stop the action
 const refundTarget = async (target, payment) => {
   if (target.refundId) return // already refunded once
 
@@ -156,7 +169,7 @@ const refundTarget = async (target, payment) => {
 }
 
 // ================= ENDING A PROVIDER ROW =================
-// pending -> rejected / cancelled / autoCancelled / expired + ₹25 refund
+// pending -> rejected / cancelled / autoCancelled / expired + provider fee refund
 // returns the updated row, or null if someone changed it first
 const endTarget = async (targetId, status, reason, payment) => {
   const target = await PatientBloodTarget.findOneAndUpdate(
@@ -256,12 +269,43 @@ const expireOverdue = async (filter) => {
     if (!request) continue
 
     const payment = await getPaidPayment(request)
-    const ended = await endTarget(target._id, BLOOD_TARGET_STATUS.EXPIRED, "No reply in 7 days.", payment) // CHANGED: was 24 hours
+    const ended = await endTarget(target._id, BLOOD_TARGET_STATUS.EXPIRED, "No reply before the deadline.", payment) // CHANGED
     if (!ended) continue
 
     await notifyPatient(request, `${ended.targetName} did not reply in time. ₹${ended.refundAmount} will be refunded.`)
     await notifyProvider(ended, `The ${request.group} request for ${request.patient} expired.`)
     await closeIfFinished(request)
+  }
+}
+
+// ================= UPCOMING EXPIRY REMINDERS =================
+// Notify once during the final 24 hours before the target reply deadline.
+const notifyExpiringDonorRequests = async () => {
+  const now = new Date()
+  const soon = new Date(now.getTime() + 24 * 60 * 60 * 1000)
+  const targets = await PatientBloodTarget.find({
+    targetType: BLOOD_TARGET_TYPES.DONOR,
+    targetRole: ROLES.DONOR,
+    isPaid: true,
+    status: BLOOD_TARGET_STATUS.PENDING,
+    expiryReminderSentAt: null,
+    expiresAt: { $gt: now, $lte: soon },
+  })
+
+  for (const target of targets) {
+    const updated = await PatientBloodTarget.findOneAndUpdate(
+      { _id: target._id, expiryReminderSentAt: null, status: BLOOD_TARGET_STATUS.PENDING },
+      { $set: { expiryReminderSentAt: new Date() } },
+      { new: true },
+    )
+    if (!updated) continue
+    await createNotification({
+      userId: target.targetUserId,
+      role: ROLES.DONOR,
+      type: NOTIFICATION_TYPES.BLOOD,
+      message: "A patient blood request is expiring within 24 hours. Please respond soon.",
+      link: "patient-requests",
+    })
   }
 }
 
@@ -288,6 +332,7 @@ const deleteUnpaid = async () => {
 
 module.exports = {
   toDateText,
+  getReplyDeadline, // CHANGED
   toTargetData,
   toRequestData,
   toProviderData,
@@ -300,5 +345,7 @@ module.exports = {
   refundUnitCharge, // CHANGED
   autoCancelOthers,
   expireOverdue,
+  notifyExpiringDonorRequests,
   deleteUnpaid,
 }
+

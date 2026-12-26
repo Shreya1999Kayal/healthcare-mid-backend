@@ -10,7 +10,7 @@ const { updateBloodUnitsSchema, updateLowStockLimitSchema } = require("../../val
 const { ROLES } = require("../../utils/constants.utils.js")
 
 // CHANGED: blood bank and camp organiser both have an inventory; only after admin approval
-const BLOOD_ROLES = [ROLES.BLOOD_BANK, ROLES.CAMP]
+const BLOOD_ROLES = [ROLES.BLOOD_BANK] // CHANGED: inventory is blood bank only now (removed from the camp dashboard)
 
 /**
  * @swagger

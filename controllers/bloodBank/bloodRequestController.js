@@ -124,6 +124,32 @@ class BloodRequestController {
     return sendSuccess(res, STATUS.OK, "Request rejected.", { bloodRequest: toBankRequestData(request) })
   }
 
+  // ================= CANCEL AFTER ACCEPTING =================
+  // CHANGED: new - reserved units are counted from accepted requests, so they become free on their own
+  cancelAccepted = async (req, res) => {
+    const request = await findMyRequest(req)
+    if (!request) {
+      return sendError(res, STATUS.NOT_FOUND, "Blood request not found.")
+    }
+
+    // only if still accepted (the hospital may cancel at the same moment)
+    const cancelled = await BloodRequest.findOneAndUpdate(
+      { _id: request._id, bankUserId: req.user._id, status: BLOOD_REQUEST_STATUS.ACCEPTED },
+      { status: BLOOD_REQUEST_STATUS.REJECTED, rejectReason: req.body.reason, rejectedAt: new Date() },
+      { new: true },
+    ).populate("hospitalId", "hospitalName userId")
+    if (!cancelled) {
+      return sendError(res, STATUS.BAD_REQUEST, "Only an accepted request can be cancelled.")
+    }
+
+    const message = `Your accepted ${cancelled.group} request for ${cancelled.patient} can't be delivered. Please send a new request. Reason: ${req.body.reason}`
+    await notifyRequester(cancelled, message.slice(0, 300)) // notification allows 300 characters
+
+    return sendSuccess(res, STATUS.OK, "Request cancelled. Units are available again.", {
+      bloodRequest: toBankRequestData(cancelled),
+    })
+  }
+
   // ================= DELIVER =================
   // Bank total goes down, hospital stock goes up
   deliverRequest = async (req, res) => {

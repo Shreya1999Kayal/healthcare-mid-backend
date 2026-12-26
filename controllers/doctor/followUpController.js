@@ -1,13 +1,18 @@
 const mongoose = require("mongoose")
 const Prescription = require("../../models/medical/Prescription")
+const Appointment = require("../../models/appointment/Appointment") // CHANGED: follow-ups set in Consultations are saved here
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
-const { STATUS, ROLES, NOTIFICATION_TYPES, FOLLOW_UP_STATUS } = require("../../utils/constants.utils.js")
+const { STATUS, ROLES, NOTIFICATION_TYPES, FOLLOW_UP_STATUS, APPOINTMENT_STATUS } = require("../../utils/constants.utils.js") // CHANGED: + APPOINTMENT_STATUS
 const { PRESCRIPTION_POPULATE, toPrescriptionData } = require("../../services/medical/prescriptionService")
+const { APPOINTMENT_POPULATE, toAppointmentData } = require("../../services/appointment/appointmentService") // CHANGED
 const { createNotification, getDoctorName } = require("../../services/common/notificationService")
 const { getTodayIso } = require("../../services/doctor/slotService")
 
-// CHANGED: new file, doctor Follow-ups (req.doctor comes from loadDoctor)
-// A follow-up = a prescription of this doctor that has a followUpDate
+// Doctor Follow-ups (req.doctor comes from loadDoctor)
+// CHANGED: a follow-up = a prescription with a followUpDate,
+// OR a completed visit with a followUpDate in its notes and no prescription yet
+
+const HAS_DATE = { $nin: ["", null] } // CHANGED: used in every follow-up query
 
 // One card (same names as React DoctorFollowUp)
 const toFollowUpItem = (prescription) => {
@@ -25,20 +30,68 @@ const toFollowUpItem = (prescription) => {
   }
 }
 
-// Only this doctor's prescription that has a follow-up
-const findMyFollowUp = (req) => {
-  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return null
-  return Prescription.findOne({
-    _id: req.params.id,
-    doctorId: req.doctor._id,
-    followUpDate: { $ne: "" },
-  })
+// CHANGED: new - same card, but made from the consultation notes
+const toAppointmentFollowUpItem = (appointment) => {
+  const data = toAppointmentData(appointment)
+  return {
+    id: data.id,
+    patientId: data.patient ? String(data.patient.id) : "",
+    patient: data.patient ? data.patient.name : "Patient",
+    chamberId: data.chamber ? String(data.chamber.id) : "",
+    chamberName: data.chamber ? data.chamber.name : "Chamber",
+    dueDate: appointment.consultation.followUpDate,
+    reason: appointment.consultation.diagnosis,
+    lastVisit: data.date,
+    status: appointment.consultation.followUpStatus || FOLLOW_UP_STATUS.DUE,
+  }
 }
 
-// Save, then send back the populated card
-const saveAndLoad = async (prescription) => {
-  await prescription.save()
-  return Prescription.findById(prescription._id).populate(PRESCRIPTION_POPULATE)
+// CHANGED: looks in prescriptions first, then in completed visits
+// returns { record, isVisit, status } or null
+const findMyFollowUp = async (req) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return null
+
+  const prescription = await Prescription.findOne({
+    _id: req.params.id,
+    doctorId: req.doctor._id,
+    followUpDate: HAS_DATE,
+  })
+  if (prescription) {
+    return { record: prescription, isVisit: false, status: prescription.followUpStatus }
+  }
+
+  const appointment = await Appointment.findOne({
+    _id: req.params.id,
+    doctorId: req.doctor._id,
+    status: APPOINTMENT_STATUS.COMPLETED,
+    "consultation.followUpDate": HAS_DATE,
+  })
+  if (!appointment) return null
+
+  // prescription was written after the page opened -> its own card is used now
+  const written = await Prescription.exists({ appointmentId: appointment._id })
+  if (written) return null
+
+  return { record: appointment, isVisit: true, status: appointment.consultation.followUpStatus }
+}
+
+// CHANGED: saves on the right record, then sends back the card + doctor name
+const saveFollowUp = async ({ record, isVisit }, status, dueDate) => {
+  if (isVisit) {
+    record.consultation.followUpStatus = status
+    if (dueDate) record.consultation.followUpDate = dueDate
+    await record.save()
+
+    const saved = await Appointment.findById(record._id).populate(APPOINTMENT_POPULATE)
+    return { followUp: toAppointmentFollowUpItem(saved), doctorName: getDoctorName(saved) }
+  }
+
+  record.followUpStatus = status
+  if (dueDate) record.followUpDate = dueDate
+  await record.save()
+
+  const saved = await Prescription.findById(record._id).populate(PRESCRIPTION_POPULATE)
+  return { followUp: toFollowUpItem(saved), doctorName: getDoctorName(saved) }
 }
 
 class DoctorFollowUpController {
@@ -46,43 +99,51 @@ class DoctorFollowUpController {
   getFollowUps = async (req, res) => {
     const prescriptions = await Prescription.find({
       doctorId: req.doctor._id,
-      followUpDate: { $ne: "" },
+      followUpDate: HAS_DATE,
     })
       .populate(PRESCRIPTION_POPULATE)
       .sort({ followUpDate: 1 })
 
-    const followUps = prescriptions
-      .filter((prescription) => prescription.patientId) // patient account removed
-      .map(toFollowUpItem)
+    // CHANGED: visits that already have a prescription are skipped, so no card shows twice
+    const writtenIds = await Prescription.find({ doctorId: req.doctor._id }).distinct("appointmentId")
+    const appointments = await Appointment.find({
+      doctorId: req.doctor._id,
+      status: APPOINTMENT_STATUS.COMPLETED,
+      "consultation.followUpDate": HAS_DATE,
+      _id: { $nin: writtenIds },
+    }).populate(APPOINTMENT_POPULATE)
+
+    // patientId is null when the patient account is removed
+    const fromPrescriptions = prescriptions.filter((item) => item.patientId).map(toFollowUpItem)
+    const fromVisits = appointments.filter((item) => item.patientId).map(toAppointmentFollowUpItem) // CHANGED
 
     return sendSuccess(res, STATUS.OK, "Follow-ups fetched successfully.", {
-      followUps,
+      followUps: [...fromPrescriptions, ...fromVisits], // CHANGED: React sorts by date
       today: getTodayIso(), // React uses this, not a fixed date
     })
   }
 
   // ================= SEND REMINDER =================
   remind = async (req, res) => {
-    const prescription = await findMyFollowUp(req)
-    if (!prescription) {
+    const found = await findMyFollowUp(req) // CHANGED
+    if (!found) {
       return sendError(res, STATUS.NOT_FOUND, "Follow-up not found.")
     }
-    if (prescription.followUpStatus === FOLLOW_UP_STATUS.DONE) {
+    if (found.status === FOLLOW_UP_STATUS.DONE) {
       return sendError(res, STATUS.BAD_REQUEST, "This follow-up is already done.")
     }
 
-    prescription.followUpStatus = FOLLOW_UP_STATUS.REMINDED
-    const saved = await saveAndLoad(prescription)
+    const { followUp, doctorName } = await saveFollowUp(found, FOLLOW_UP_STATUS.REMINDED) // CHANGED
 
     await createNotification({
-      userId: prescription.patientId,
+      userId: found.record.patientId,
       role: ROLES.PATIENT,
       type: NOTIFICATION_TYPES.FOLLOW_UP,
-      message: `Reminder: ${getDoctorName(saved)} asked you to come back on ${saved.followUpDate}.`,
+      message: `Reminder: ${doctorName} asked you to come back on ${followUp.dueDate}.`,
       link: "followUps",
     })
 
-    return sendSuccess(res, STATUS.OK, "Reminder sent.", { followUp: toFollowUpItem(saved) })
+    return sendSuccess(res, STATUS.OK, "Reminder sent.", { followUp })
   }
 
   // ================= RESCHEDULE =================
@@ -95,37 +156,48 @@ class DoctorFollowUpController {
       return sendError(res, STATUS.BAD_REQUEST, "Follow-up date can't be in the past.")
     }
 
-    const prescription = await findMyFollowUp(req)
-    if (!prescription) {
+    const found = await findMyFollowUp(req) // CHANGED
+    if (!found) {
       return sendError(res, STATUS.NOT_FOUND, "Follow-up not found.")
     }
 
-    prescription.followUpDate = dueDate // patient Follow-ups page reads this same field
-    prescription.followUpStatus = FOLLOW_UP_STATUS.DUE
-    const saved = await saveAndLoad(prescription)
+    const { followUp, doctorName } = await saveFollowUp(found, FOLLOW_UP_STATUS.DUE, dueDate) // CHANGED
 
     await createNotification({
-      userId: prescription.patientId,
+      userId: found.record.patientId,
       role: ROLES.PATIENT,
       type: NOTIFICATION_TYPES.FOLLOW_UP,
-      message: `${getDoctorName(saved)} moved your follow-up to ${dueDate}.`,
+      message: `${doctorName} moved your follow-up to ${dueDate}.`,
       link: "followUps",
     })
 
-    return sendSuccess(res, STATUS.OK, "Follow-up rescheduled.", { followUp: toFollowUpItem(saved) })
+    return sendSuccess(res, STATUS.OK, "Follow-up rescheduled.", { followUp })
   }
 
   // ================= MARK DONE =================
   markDone = async (req, res) => {
-    const prescription = await findMyFollowUp(req)
-    if (!prescription) {
+    const found = await findMyFollowUp(req) // CHANGED
+    if (!found) {
       return sendError(res, STATUS.NOT_FOUND, "Follow-up not found.")
     }
 
-    prescription.followUpStatus = FOLLOW_UP_STATUS.DONE
-    const saved = await saveAndLoad(prescription)
+    // CHANGED: a second click must not notify again
+    if (found.status === FOLLOW_UP_STATUS.DONE) {
+      return sendError(res, STATUS.BAD_REQUEST, "This follow-up is already done.")
+    }
 
-    return sendSuccess(res, STATUS.OK, "Follow-up marked as done.", { followUp: toFollowUpItem(saved) })
+    const { followUp, doctorName } = await saveFollowUp(found, FOLLOW_UP_STATUS.DONE) // CHANGED: + doctorName
+
+    // CHANGED: tell the patient
+    await createNotification({
+      userId: found.record.patientId,
+      role: ROLES.PATIENT,
+      type: NOTIFICATION_TYPES.FOLLOW_UP,
+      message: `${doctorName} marked your follow-up as done.`,
+      link: "followUps",
+    })
+
+    return sendSuccess(res, STATUS.OK, "Follow-up marked as done.", { followUp })
   }
 }
 

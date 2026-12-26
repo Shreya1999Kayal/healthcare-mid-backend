@@ -43,6 +43,10 @@ const LOGIN_LOCK_SECONDS = 2 * 60 // locked for 2 minutes
 const ACCESS_TOKEN_EXPIRES_IN = "15m"
 const REFRESH_TOKEN_SECONDS = 7 * 24 * 60 * 60 // 7 days
 
+// CHANGED: Donation camps - camp status and the 3 tabs
+const CAMP_STATUS = { SCHEDULED: "scheduled", CANCELLED: "cancelled" }
+const CAMP_VIEWS = { UPCOMING: "upcoming", TODAY: "today", PAST: "past" }
+
 const STATUS = {
   OK: 200,
   CREATED: 201,
@@ -208,6 +212,7 @@ const APPOINTMENT_STATUS = {
   CONFIRMED: "confirmed",
   CANCELLED: "cancelled",
   COMPLETED: "completed",
+  NO_SHOW: "no-show", // CHANGED: patient didn't come
 }
 
 // CHANGED: doctor's queue (same names React uses)
@@ -225,9 +230,10 @@ const DEFAULT_CONSULT_MINUTES = 15
 const APPOINTMENT_NEXT_STATUS = {
   pending_payment: [], // CHANGED: doctor can't touch an unpaid hold (also stops .includes crash)
   pending: ["confirmed", "cancelled"],
-  confirmed: ["completed", "cancelled"],
+  confirmed: ["completed", "cancelled", "no-show"], // CHANGED
   cancelled: [],
   completed: [],
+  "no-show": [], // CHANGED: final status
 }
 
 const APPOINTMENT_REASON_MAX = 300
@@ -295,10 +301,20 @@ const FAVORITE_TYPES = {
   HOSPITAL: "hospital",
 }
 
-// CHANGED: what a patient review is about
+// CHANGED: what a review is about
 const REVIEW_TARGETS = {
   DOCTOR: "doctor",
   HOSPITAL: "hospital",
+  BLOOD_BANK: "bloodBank",
+  CAMP: "camp", // CHANGED: camp review (written by donor or blood bank)
+  DONOR: "donor",
+}
+
+// CHANGED: new - who wrote the review (same values as ROLES, so it can be used as the notification role)
+const REVIEWER_ROLES = {
+  PATIENT: "patient",
+  DONOR: "donor",
+  BLOOD_BANK: "bloodBank",
 }
 
 
@@ -352,10 +368,10 @@ const TRIP_PHASES = {
 const REPORT_PERIODS = ["week", "month", "year"]
 
 // CHANGED: patient blood request -> hospitals / blood banks / donors
-const BLOOD_REQUEST_FEE = 30 // ₹ per provider
-const BLOOD_REFUND_AMOUNT = 25 // ₹ back when a provider doesn't accept (Seva keeps ₹5)
+const BLOOD_REQUEST_FEE = 20 // ₹ per provider
+const BLOOD_REFUND_AMOUNT = 20 // Full provider fee returned when the provider rejects or expires
 const BLOOD_UNIT_PRICE = 20 // CHANGED: ₹ per unit, charged once per request (not per provider)
-const BLOOD_REPLY_DAYS = 7 // CHANGED: was 24 hours - provider must reply within 7 days
+const BLOOD_REPLY_DAYS = 21 // Provider must reply within 21 days
 const BLOOD_UNPAID_DELETE_MINUTES = 60 // unpaid request is deleted after this
 const BLOOD_TARGETS_MAX = 10 // max providers in one request
 
@@ -372,6 +388,7 @@ const PATIENT_BLOOD_STATUS = {
   ACCEPTED: "accepted",
   DISPATCHED: "dispatched",
   DELIVERED: "delivered",
+  DONATED: "donated",
   CLOSED: "closed", // nobody accepted
 }
 
@@ -381,10 +398,11 @@ const BLOOD_TARGET_STATUS = {
   ACCEPTED: "accepted",
   DISPATCHED: "dispatched",
   DELIVERED: "delivered",
+  DONATED: "donated",
   REJECTED: "rejected",
   CANCELLED: "cancelled", // by patient
   AUTO_CANCELLED: "autoCancelled", // another provider accepted
-  EXPIRED: "expired", // no reply in 24 hours
+  EXPIRED: "expired", // no reply within BLOOD_REPLY_DAYS
 }
 
 const REFUND_STATUS = {
@@ -400,7 +418,39 @@ const PAYMENT_TYPES = {
   BLOOD_REQUEST: "bloodRequest",
 }
 
+// CHANGED: camp Donors (CampRegistration) - one place for every value
+const CAMP_DONOR_TYPES = { SEVA: "seva", OUTSIDER: "outsider" }
+const CAMP_REG_SOURCES = { SELF: "self", INVITE: "invite", ORGANISER: "organiser" }
+const CAMP_REG_STATUS = {
+  INVITED: "invited",
+  DECLINED: "declined",
+  REGISTERED: "registered",
+  ATTENDED: "attended",
+  DONATED: "donated",
+  DEFERRED: "deferred",
+}
+const CAMP_MARK_STATUS = ["attended", "donated", "deferred"] // what the organiser can set
+
+// CHANGED: camp Collections - units saved when a camp ends, then handed over to the partner bank
+const COLLECTION_STATUS = {
+  SAVED: "saved",
+  HANDED_OVER: "handedOver",
+  ACCEPTED: "accepted",
+  REJECTED: "rejected",
+}
+const DONOR_RULES = { GAP_DAYS: 90, MIN_AGE: 18, MAX_AGE: 65, MIN_WEIGHT: 45 }
+const DONOR_GENDERS = ["Male", "Female", "Other"]
+
 module.exports = {
+  COLLECTION_STATUS, // CHANGED: camp Collections
+  CAMP_DONOR_TYPES, // CHANGED: camp Donors
+  CAMP_REG_SOURCES, // CHANGED: camp Donors
+  CAMP_REG_STATUS, // CHANGED: camp Donors
+  CAMP_MARK_STATUS, // CHANGED: camp Donors
+  DONOR_RULES, // CHANGED: donor eligibility
+  DONOR_GENDERS, // CHANGED: donor model
+  CAMP_STATUS, // CHANGED: Donation camps
+  CAMP_VIEWS, // CHANGED: Donation camps
   BLOOD_REQUEST_FEE, // CHANGED: patient blood request
   BLOOD_REFUND_AMOUNT, // CHANGED
   BLOOD_UNIT_PRICE, // CHANGED
@@ -488,6 +538,7 @@ module.exports = {
   NOTIFICATION_LIST_LIMIT, 
   FAVORITE_TYPES, //  favorite model, validator and controller
   REVIEW_TARGETS, 
+  REVIEWER_ROLES, // CHANGED
     QUEUE_STATUS, // doctor Queue
   DEFAULT_CONSULT_MINUTES, 
   FOLLOW_UP_STATUS, // CHANGED: doctor Follow-ups

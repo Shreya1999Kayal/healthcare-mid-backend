@@ -4,6 +4,7 @@ const Branch = require("../../models/hospital/Branch")
 const Department = require("../../models/hospital/Department")
 const HospitalBed = require("../../models/hospital/HospitalBed") // CHANGED: so deleting a hospital also deletes its wards
 const HospitalDoctor = require("../../models/hospital/HospitalDoctor") // CHANGED: hospital-doctor links
+const { APPROVED_LINK } = require("../../services/hospital/hospitalDoctorService") // CHANGED: count approved only
 const Doctor = require("../../models/doctor/Doctor") // CHANGED: admin doctor management
 const Chamber = require("../../models/doctor/Chamber") // CHANGED: chamber count + delete
 const Schedule = require("../../models/doctor/Schedule") // CHANGED: delete with the doctor
@@ -67,6 +68,7 @@ class AdminController {
     // CHANGED: count doctors per hospital (was always 0)
     const doctorLinks = await HospitalDoctor.find({
       hospitalId: { $in: hospitals.map((hospital) => hospital._id) },
+      ...APPROVED_LINK, // CHANGED: count approved doctors only
     }).select("hospitalId")
 
     const data = users

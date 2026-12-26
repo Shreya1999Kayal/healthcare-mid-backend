@@ -21,7 +21,7 @@ router.use(authMiddleware, authorizeRoles(ROLES.ADMIN))
  *       - bearerAuth: []
  *     parameters:
  *       - { in: query, name: status, schema: { type: string, enum: [pending, approved, rejected] } }
- *       - { in: query, name: targetType, schema: { type: string, enum: [doctor, hospital] } }
+ *       - { in: query, name: targetType, schema: { type: string, enum: [doctor, hospital, bloodBank, camp, donor] } } # CHANGED
  *       - { in: query, name: search, schema: { type: string, example: "kind" } } # CHANGED
  *     responses:
  *       200:

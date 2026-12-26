@@ -10,7 +10,8 @@ const { rejectBloodRequestSchema } = require("../../validators/blood/bloodReques
 const { ROLES } = require("../../utils/constants.utils.js")
 
 // CHANGED: blood bank and camp, only after admin approval (same as inventory)
-router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK, ROLES.CAMP), requireApproval)
+// CHANGED: blood bank only (camp has no Blood requests section)
+router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK), requireApproval)
 
 /**
  * @swagger
@@ -84,6 +85,39 @@ router.patch("/:id/accept", BloodRequestController.acceptRequest)
  *         $ref: "#/components/responses/NotFound"
  */
 router.patch("/:id/reject", validate(rejectBloodRequestSchema), BloodRequestController.rejectRequest)
+
+/**
+ * @swagger
+ * /api/blood-bank/requests/{id}/cancel:
+ *   patch:
+ *     tags: [Blood Bank - Requests]
+ *     summary: Cancel an accepted request with a reason (reserved units become free)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [reason]
+ *             properties:
+ *               reason: { type: string, example: "Units got damaged" }
+ *     responses:
+ *       200:
+ *         description: Cancelled
+ *       400:
+ *         $ref: "#/components/responses/BadRequest"
+ *       404:
+ *         $ref: "#/components/responses/NotFound"
+ */
+// CHANGED: new route - bank can't deliver after accepting (same reason check as reject)
+router.patch("/:id/cancel", validate(rejectBloodRequestSchema), BloodRequestController.cancelAccepted)
 
 /**
  * @swagger

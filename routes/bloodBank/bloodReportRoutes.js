@@ -8,7 +8,8 @@ const requireApproval = require("../../middlewares/common/approvalMiddleware")
 const { ROLES } = require("../../utils/constants.utils.js")
 
 // CHANGED: new file - same guard as bloodRequestRoutes
-router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK, ROLES.CAMP), requireApproval)
+// CHANGED: blood bank only - camp now has its own camp-reports route
+router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK), requireApproval)
 
 /**
  * @swagger

@@ -16,7 +16,7 @@ router.use(authMiddleware, authorizeRoles(ROLES.PATIENT))
  * /api/patient/reviews/eligible:
  *   get:
  *     tags: [Patient - Reviews]
- *     summary: Completed appointments not reviewed yet
+ *     summary: Completed appointments, delivered blood requests and donor donations not reviewed yet
  *     security:
  *       - bearerAuth: []
  *     responses:

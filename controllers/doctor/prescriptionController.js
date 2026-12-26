@@ -43,6 +43,11 @@ class DoctorPrescriptionController {
     }
 
     // 5. ids come from the appointment, not from req.body
+    // CHANGED: same date as in the notes -> keep its status, so a "done" follow-up doesn't become "due" again
+    const visitNotes = appointment.consultation
+    const followUpStatus =
+      followUpDate && visitNotes?.followUpDate === followUpDate ? visitNotes.followUpStatus : FOLLOW_UP_STATUS.DUE
+
     const prescription = await Prescription.create({
       appointmentId: appointment._id,
       doctorId: req.doctor._id,
@@ -52,6 +57,7 @@ class DoctorPrescriptionController {
       medicines,
       advice,
       followUpDate,
+      followUpStatus, // CHANGED
     })
 
     const saved = await Prescription.findById(prescription._id).populate(PRESCRIPTION_POPULATE)

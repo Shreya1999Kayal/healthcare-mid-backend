@@ -11,6 +11,8 @@ const { STATUS, ROLES, APPROVAL_STATUS, CHAMBER_TYPES } = require("../../utils/c
 const { getTodayIso, getSlotPreview } = require("../../services/doctor/slotService")
 const { getBookedTimes } = require("../../services/appointment/appointmentService") // CHANGED
 
+const { getHospitalBookingProblem } = require("../../services/hospital/hospitalBookingService") // CHANGED
+
 // CHANGED: new file, patient "Find Doctors" (same flow as patientController)
 
 const PAGE_LIMIT = 9
@@ -97,6 +99,8 @@ const toDoctorCard = (doctor, user, chambers) => ({
   consultationType: doctor.consultationType,
   cities: getCities(chambers),
   chamberCount: chambers.length,
+  averageRating: doctor.averageRating || 0, // CHANGED: details page gets it too
+  totalReviews: doctor.totalReviews || 0, // CHANGED
 })
 
 // Doctor details page = card + more profile + chambers
@@ -277,6 +281,18 @@ class PatientDoctorController {
     const bookedTimes = await getBookedTimes(chamber._id, date) // CHANGED: real booked slots
 
     const preview = getSlotPreview({ chamber, schedule, leave, special, date, bookedTimes })
+
+    // CHANGED: patient sees the reason before paying, with no slots
+    const problem = preview.status === "open" ? await getHospitalBookingProblem(chamber, date) : ""
+    if (problem) {
+      return sendSuccess(res, STATUS.OK, "Slots fetched successfully.", {
+        date,
+        status: "paused",
+        label: problem,
+        hours: "",
+        slots: [],
+      })
+    }
 
     return sendSuccess(res, STATUS.OK, "Slots fetched successfully.", { date, ...preview })
   }

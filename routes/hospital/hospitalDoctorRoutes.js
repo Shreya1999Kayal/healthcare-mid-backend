@@ -58,10 +58,28 @@ router.get("/verified", HospitalDoctorController.getVerifiedDoctors)
 
 /**
  * @swagger
+ * /api/hospital/doctors/requests:
+ *   get:
+ *     tags: [Hospital - Doctors]
+ *     summary: My doctor requests waiting for admin (pending) or rejected
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: data.requests
+ *       401:
+ *         $ref: "#/components/responses/Unauthorized"
+ *       403:
+ *         $ref: "#/components/responses/Forbidden"
+ */
+router.get("/requests", HospitalDoctorController.getDoctorRequests) // CHANGED: new
+
+/**
+ * @swagger
  * /api/hospital/doctors/{doctorId}:
  *   post:
  *     tags: [Hospital - Doctors]
- *     summary: Add a verified doctor to my hospital
+ *     summary: Send a request to add a verified doctor (admin approves) # CHANGED
  *     security:
  *       - bearerAuth: []
  *     parameters:

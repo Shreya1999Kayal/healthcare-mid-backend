@@ -41,8 +41,15 @@ const STATUS_ORDER = [
   APPOINTMENT_STATUS.CONFIRMED,
   APPOINTMENT_STATUS.COMPLETED,
   APPOINTMENT_STATUS.CANCELLED,
+  APPOINTMENT_STATUS.NO_SHOW, // CHANGED
 ]
-const STATUS_LABELS = { pending: "Pending", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled" }
+const STATUS_LABELS = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  "no-show": "No-show", // CHANGED
+}
 
 // every user except admin and deleted ones
 const USER_FILTER = { role: { $ne: ROLES.ADMIN }, isDeleted: false }

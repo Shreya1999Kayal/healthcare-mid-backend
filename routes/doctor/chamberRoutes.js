@@ -19,7 +19,7 @@ router.use(authMiddleware, authorizeRoles(ROLES.DOCTOR), requireApproval, loadDo
  * /api/doctor/chambers/hospitals:
  *   get:
  *     tags: [Doctor - Chambers]
- *     summary: Approved hospitals for the "Add chamber" dropdown
+ *     summary: Hospitals that added this doctor (admin approved) for the "Add chamber" dropdown   // CHANGED
  *     security:
  *       - bearerAuth: []
  *     responses:

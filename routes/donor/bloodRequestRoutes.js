@@ -17,6 +17,8 @@ router.use(authMiddleware, authorizeRoles(ROLES.DONOR), requireApproval)
 router.get("/", controller.getRequests)
 router.patch("/:id/accept", controller.acceptRequest)
 router.patch("/:id/reject", validate(rejectBloodRequestSchema), controller.rejectRequest)
+router.patch("/:id/cancel", validate(rejectBloodRequestSchema), controller.cancelAccepted) // CHANGED: cancel after accepting
+router.patch("/:id/donated", controller.markDonated)
 router.patch("/:id/dispatch", controller.dispatchRequest)
 router.patch("/:id/deliver", controller.deliverRequest)
 

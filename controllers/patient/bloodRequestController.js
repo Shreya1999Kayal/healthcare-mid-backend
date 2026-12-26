@@ -6,6 +6,8 @@ const BloodBank = require("../../models/bloodBank/BloodBank")
 const BloodInventory = require("../../models/bloodBank/BloodInventory")
 const PatientBloodRequest = require("../../models/blood/PatientBloodRequest")
 const PatientBloodTarget = require("../../models/blood/PatientBloodTarget")
+const Donor = require("../../models/donor/Donor")
+const { getIneligibleReason } = require("../../utils/donorEligibility.utils")
 const Payment = require("../../models/payment/Payment")
 const razorpay = require("../../config/razorpay")
 const fileUploadService = require("../../services/common/fileUploadService")
@@ -13,6 +15,7 @@ const { getReservedMap, getGroupRow } = require("../../services/blood/bloodInven
 const { isValidSignature, capturePayment } = require("../../services/payment/paymentService")
 const {
   toDateText,
+  getReplyDeadline, // CHANGED
   toRequestData,
   notifyPatient,
   notifyProvider,
@@ -32,14 +35,13 @@ const {
   BLOOD_REQUEST_FEE,
   BLOOD_REFUND_AMOUNT,
   BLOOD_UNIT_PRICE, // CHANGED
-  BLOOD_REPLY_DAYS, // CHANGED: was BLOOD_REPLY_HOURS
   BLOOD_TARGETS_MAX,
   BLOOD_TARGET_TYPES,
   BLOOD_TARGET_STATUS,
   PATIENT_BLOOD_STATUS,
 } = require("../../utils/constants.utils.js")
 
-// CHANGED: rewritten - patient sends ONE request to many providers, pays ₹30 each (was: one blood bank, free)
+// patient sends one request to selected providers and pays ₹20 per provider
 
 // today "yyyy-mm-dd" in India time (server runs in UTC)
 const getTodayText = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10)
@@ -69,9 +71,9 @@ const getHospitalProviders = async (group) => {
   return list
 }
 
-// blood banks + camps, units = total - reserved
+// blood banks only, units = total - reserved
 const getBankProviders = async (group) => {
-  const users = await User.find({ ...OPEN_USER, role: { $in: [ROLES.BLOOD_BANK, ROLES.CAMP] } }).select("_id")
+  const users = await User.find({ ...OPEN_USER, role: ROLES.BLOOD_BANK }).select("_id") // CHANGED: camps removed
   const userIds = users.map((user) => user._id)
   const banks = await BloodBank.find({ userId: { $in: userIds } }).select("bankName city userId").sort({ bankName: 1 })
 
@@ -90,13 +92,34 @@ const getBankProviders = async (group) => {
 }
 
 // donor profile (blood group) is not built yet -> all approved active donors
-const getDonorProviders = async () => {
-  const users = await User.find({ ...OPEN_USER, role: ROLES.DONOR }).select("name city").sort({ name: 1 })
-  return users.map((user) => ({ id: user._id, type: BLOOD_TARGET_TYPES.DONOR, name: user.name, city: user.city, units: null }))
+const getDonorProviders = async (group, city) => {
+  const users = await User.find({ ...OPEN_USER, role: ROLES.DONOR }).select("_id name")
+  const donors = await Donor.find({
+    userId: { $in: users.map((user) => user._id) },
+    ...(group ? { bloodGroup: group } : {}),
+    ...(city ? { city: String(city).trim() } : {}),
+    available: { $ne: false },
+  }).collation({ locale: "en", strength: 2 }).select("userId fullName bloodGroup city bio profilePhoto dateOfBirth weight lastDonationDate").sort({ fullName: 1 })
+  const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10)
+  const eligibleDonors = donors.filter((donor) => !getIneligibleReason(donor, today))
+  const byId = new Map(users.map((user) => [String(user._id), user]))
+  return eligibleDonors.map((donor) => {
+    const user = byId.get(String(donor.userId))
+    return {
+      id: donor.userId,
+      type: BLOOD_TARGET_TYPES.DONOR,
+      name: donor.fullName || user?.name || "Donor",
+      city: donor.city,
+      bloodGroup: donor.bloodGroup,
+      bio: donor.bio || "",
+      profilePhoto: donor.profilePhoto?.url || "",
+      units: null,
+    }
+  })
 }
 
 // ================= ONE PICKED PROVIDER -> row details (null = not allowed) =================
-const findProvider = async (targetType, targetId) => {
+const findProvider = async (targetType, targetId, group) => {
   if (!mongoose.Types.ObjectId.isValid(targetId)) return null
 
   if (targetType === BLOOD_TARGET_TYPES.HOSPITAL) {
@@ -117,7 +140,7 @@ const findProvider = async (targetType, targetId) => {
   if (targetType === BLOOD_TARGET_TYPES.BLOOD_BANK) {
     const bank = await BloodBank.findById(targetId)
     if (!bank) return null
-    const user = await User.findOne({ _id: bank.userId, ...OPEN_USER, role: { $in: [ROLES.BLOOD_BANK, ROLES.CAMP] } })
+    const user = await User.findOne({ _id: bank.userId, ...OPEN_USER, role: ROLES.BLOOD_BANK }) // CHANGED: camps can't be picked
     if (!user) return null
     return {
       targetType,
@@ -132,13 +155,22 @@ const findProvider = async (targetType, targetId) => {
   if (targetType === BLOOD_TARGET_TYPES.DONOR) {
     const user = await User.findOne({ _id: targetId, ...OPEN_USER, role: ROLES.DONOR })
     if (!user) return null
+
+    // Recheck the saved donor profile when the patient submits the request.
+    const donor = await Donor.findOne({
+      userId: user._id,
+      bloodGroup: group,
+      available: true,
+    })
+    if (!donor || getIneligibleReason(donor, getTodayText())) return null
+
     return {
       targetType,
       targetId: user._id,
       targetUserId: user._id,
       targetRole: user.role,
-      targetName: user.name,
-      targetCity: user.city,
+      targetName: donor.fullName,
+      targetCity: donor.city,
     }
   }
 
@@ -177,14 +209,14 @@ class PatientBloodRequestController {
     if (!Object.values(BLOOD_TARGET_TYPES).includes(type)) {
       return sendError(res, STATUS.BAD_REQUEST, "Pick hospitals, blood banks or donors.")
     }
-    if (type !== BLOOD_TARGET_TYPES.DONOR && !BLOOD_GROUPS.includes(group)) {
+    if (!BLOOD_GROUPS.includes(group)) {
       return sendError(res, STATUS.BAD_REQUEST, "Pick a blood group first.")
     }
 
     let providers = []
     if (type === BLOOD_TARGET_TYPES.HOSPITAL) providers = await getHospitalProviders(group)
     if (type === BLOOD_TARGET_TYPES.BLOOD_BANK) providers = await getBankProviders(group)
-    if (type === BLOOD_TARGET_TYPES.DONOR) providers = await getDonorProviders()
+    if (type === BLOOD_TARGET_TYPES.DONOR) providers = await getDonorProviders(group, req.query.city)
 
     return sendSuccess(res, STATUS.OK, "Providers fetched successfully.", {
       providers,
@@ -230,9 +262,34 @@ class PatientBloodRequestController {
     })
   }
 
+  getDonorContact = async (req, res) => {
+    const request = await findMyRequest(req)
+    if (!request) return sendError(res, STATUS.NOT_FOUND, "Blood request not found.")
+    const target = await PatientBloodTarget.findOne({
+      _id: req.params.targetId,
+      requestId: request._id,
+      patientUserId: req.user._id,
+      targetType: BLOOD_TARGET_TYPES.DONOR,
+      isPaid: true,
+      status: { $in: [BLOOD_TARGET_STATUS.ACCEPTED, BLOOD_TARGET_STATUS.DISPATCHED, BLOOD_TARGET_STATUS.DELIVERED, BLOOD_TARGET_STATUS.DONATED] },
+    })
+    if (!target || !request.paymentId) return sendError(res, STATUS.FORBIDDEN, "Paid donor contact access is required.")
+    const payment = await Payment.findOne({
+      _id: request.paymentId,
+      bloodRequestId: request._id,
+      patientId: req.user._id,
+      status: PAYMENT_STATUS.PAID,
+      razorpayPaymentId: { $ne: "" },
+    })
+    if (!payment) return sendError(res, STATUS.FORBIDDEN, "Paid donor contact access is required.")
+    const donor = await Donor.findOne({ userId: target.targetUserId }).select("phone")
+    if (!donor) return sendError(res, STATUS.NOT_FOUND, "Donor profile not found.")
+    return sendSuccess(res, STATUS.OK, "Donor contact fetched successfully.", { phone: donor.phone })
+  }
+
   // ================= SAVE REQUEST (not sent until paid) =================
   createRequest = async (req, res) => {
-    const { patient, hospitalName, group, component, units, urgency, requiredBy, note } = req.body
+    const { patient, hospitalName, hospitalCity, group, component, units, urgency, requiredBy, note } = req.body
 
     // 1. date
     if (requiredBy < getTodayText()) {
@@ -261,7 +318,7 @@ class PatientBloodRequestController {
       if (seen.includes(key)) continue // same provider twice -> once
       seen.push(key)
 
-      const provider = await findProvider(item.targetType, item.targetId)
+      const provider = await findProvider(item.targetType, item.targetId, group)
       if (!provider) {
         return sendError(res, STATUS.BAD_REQUEST, "One of the providers you picked is not taking requests now. Please refresh the list.")
       }
@@ -283,6 +340,7 @@ class PatientBloodRequestController {
         patientUserId: req.user._id,
         patient,
         hospitalName,
+        hospitalCity,
         group,
         component,
         units,
@@ -332,6 +390,11 @@ class PatientBloodRequestController {
     }
     if (request.status !== PATIENT_BLOOD_STATUS.AWAITING_PAYMENT) {
       return sendError(res, STATUS.BAD_REQUEST, "This request is already paid.")
+    }
+
+    // CHANGED: don't take money when the date has passed
+    if (toDateText(request.requiredBy) < getTodayText()) {
+      return sendError(res, STATUS.BAD_REQUEST, "The needed date has passed. Please make a new request.")
     }
 
     // retry -> old unfinished orders of this request become failed
@@ -412,15 +475,14 @@ class PatientBloodRequestController {
     payment.status = PAYMENT_STATUS.PAID
     await payment.save()
 
-    // 5. CHANGED: reply time = 7 days, or end of "needed by" day if that is sooner
+    // 5. reply window begins when payment is verified
     const now = new Date()
-    const replyBy = new Date(now.getTime() + BLOOD_REPLY_DAYS * 24 * 60 * 60 * 1000)
-    const neededByEnd = new Date(toDateText(request.requiredBy) + "T23:59:59+05:30") // end of that day in India
+    const replyBy = getReplyDeadline(request.requiredBy, now) // CHANGED
 
     request.paymentId = payment._id
     request.status = PATIENT_BLOOD_STATUS.WAITING
     request.paidAt = now
-    request.expiresAt = replyBy < neededByEnd ? replyBy : neededByEnd
+    request.expiresAt = replyBy
     await request.save()
 
     // 6. providers can see it now
@@ -431,7 +493,7 @@ class PatientBloodRequestController {
     for (const target of targets) {
       await notifyProvider(
         target,
-        `New blood request: ${request.units} unit(s) of ${request.group} for ${request.patient} at ${request.hospitalName}. Please reply within ${BLOOD_REPLY_DAYS} days.`, // CHANGED
+        `New blood request: ${request.units} unit(s) of ${request.group} for ${request.patient} at ${request.hospitalName}. Please reply by ${toDateText(request.expiresAt)}.`, // CHANGED
       )
     }
     await notifyPatient(request, `Payment of ₹${payment.amount} received. Your ${request.group} request was sent to ${targets.length} provider(s).`)
@@ -522,7 +584,7 @@ class PatientBloodRequestController {
     await closeIfFinished(request)
 
     const fresh = await PatientBloodRequest.findById(request._id)
-    // CHANGED: ₹25 per provider + full unit charge (request is closed now)
+    // ₹20 per provider + full unit charge (request is closed now)
     const unitBack = fresh.status === PATIENT_BLOOD_STATUS.CLOSED ? fresh.unitAmount : 0
     const refundTotal = count * BLOOD_REFUND_AMOUNT + unitBack
     return sendSuccess(res, STATUS.OK, `${count} provider(s) cancelled. ₹${refundTotal} will be refunded.`, {

@@ -5,6 +5,7 @@ const {
   APPOINTMENT_REASON_MAX,
   APPOINTMENT_PAYMENT_STATUS, // CHANGED: for paymentStatus
   QUEUE_STATUS, // CHANGED: doctor Queue
+  FOLLOW_UP_STATUS, // CHANGED
 } = require("../../utils/constants.utils.js")
 
 // CHANGED: doctor's notes for one visit (Consultations page), saved on the same booking
@@ -16,6 +17,8 @@ const consultationSchema = new mongoose.Schema(
     diagnosis: { type: String, trim: true, maxlength: 300, default: "" },
     testsAdvised: { type: [String], default: [] },
     followUpDate: { type: String, default: "" }, // "2026-12-20" or "" (same format as date)
+    // CHANGED: used when the visit has a follow-up date but no prescription
+    followUpStatus: { type: String, enum: Object.values(FOLLOW_UP_STATUS), default: FOLLOW_UP_STATUS.DUE },
   },
   { _id: false },
 )
@@ -37,7 +40,8 @@ const appointmentSchema = new mongoose.Schema(
     status: { type: String, enum: Object.values(APPOINTMENT_STATUS), default: APPOINTMENT_STATUS.PENDING },
     isActive: { type: Boolean, default: true }, // false after cancel = slot free again
     cancelReason: { type: String, trim: true, maxlength: 200, default: "" },
-    cancelledBy: { type: String, enum: ["patient", "doctor", ""], default: "" },
+    // CHANGED: + "system" (booking cancelled automatically)
+    cancelledBy: { type: String, enum: ["patient", "doctor", "system", ""], default: "" },
 
     // CHANGED: payment link (old bookings stay "unpaid")
     paymentStatus: {

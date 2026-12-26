@@ -58,6 +58,9 @@ const patientBloodRequestRoutes = require("./patient/bloodRequestRoutes") // CHA
 const bloodBankPatientRequestRoutes = require("./bloodBank/patientBloodRequestRoutes") // CHANGED: patient -> blood bank
 const hospitalPatientBloodRequestRoutes = require("./hospital/hospitalPatientBloodRequestRoutes") // CHANGED: patient -> hospital
 const donorBloodRequestRoutes = require("./donor/bloodRequestRoutes") // CHANGED: patient -> donor
+const donorRoutes = require("./donor/donorRoutes") // donor verification
+const donorDashboardRoutes = require("./donor/donorDashboardRoutes")
+const donorNotificationRoutes = require("./donor/donorNotificationRoutes")
 const cronRoutes = require("./cron/cronRoutes") // CHANGED: daily expiry
 const trackRoutes = require("./track/trackRoutes") // CHANGED: public ambulance tracking link
 const bloodBankRoutes = require("./bloodBank/bloodBankRoutes") // CHANGED: blood bank / camp verification
@@ -65,6 +68,18 @@ const bloodInventoryRoutes = require("./bloodBank/bloodInventoryRoutes") // CHAN
 const bloodRequestRoutes = require("./bloodBank/bloodRequestRoutes") // CHANGED: blood bank / camp requests
 const bloodReportRoutes = require("./bloodBank/bloodReportRoutes") // CHANGED: blood bank / camp reports
 const bloodNotificationRoutes = require("./bloodBank/bloodNotificationRoutes") // CHANGED: blood bank / camp Notifications
+const bloodReviewRoutes = require("./bloodBank/bloodReviewRoutes") // CHANGED: blood bank / camp Reviews (read-only)
+const campProfileRoutes = require("./bloodBank/campProfileRoutes") // CHANGED: camp Profile
+const bloodCampRoutes = require("./bloodBank/bloodCampRoutes") // CHANGED: camp Donation camps
+const campRegistrationRoutes = require("./bloodBank/campRegistrationRoutes") // CHANGED: camp Donors
+const campCollectionRoutes = require("./bloodBank/campCollectionRoutes") // CHANGED: camp Collections + bank camp handovers
+const campReportRoutes = require("./bloodBank/campReportRoutes") // CHANGED: camp Reports
+const campDashboardRoutes = require("./bloodBank/campDashboardRoutes") // CHANGED: camp Dashboard (stats + charts)
+const donorBloodCampRoutes = require("./donor/bloodCampRoutes") // CHANGED: donor camps + invites
+const publicCampRoutes = require("./public/publicCampRoutes") // CHANGED: public Blood page camps
+const publicBloodRoutes = require("./public/publicBloodRoutes") // CHANGED: public blood banks, donors, Home counts
+const donorCampReviewRoutes = require("./donor/campReviewRoutes") // CHANGED: donor reviews camps
+const bankCampReviewRoutes = require("./bloodBank/campReviewRoutes") // CHANGED: blood bank reviews camps
 const hospitalBloodRequestRoutes = require("./hospital/hospitalBloodRequestRoutes") // CHANGED: hospital sends blood requests
 
 
@@ -137,11 +152,29 @@ router.use("/blood-bank/patient-requests", bloodBankPatientRequestRoutes) // CHA
 router.use("/blood-bank/requests", bloodRequestRoutes) // CHANGED: /api/blood-bank/requests (keep above "/blood-bank")
 router.use("/blood-bank/reports", bloodReportRoutes) // CHANGED: /api/blood-bank/reports (keep above "/blood-bank")
 router.use("/blood-bank/notifications", bloodNotificationRoutes) // CHANGED: keep above "/blood-bank"
+router.use("/blood-bank/reviews", bloodReviewRoutes) // CHANGED: /api/blood-bank/reviews (keep above "/blood-bank")
+router.use("/blood-bank/camps", bloodCampRoutes) // CHANGED: camp Donation camps (keep above "/blood-bank")
+router.use("/blood-bank/camp-donors", campRegistrationRoutes) // CHANGED: camp Donors (keep above "/blood-bank")
+router.use("/blood-bank/camp-collections", campCollectionRoutes) // CHANGED: camp Collections (keep above "/blood-bank")
+router.use("/blood-bank/camp-reports", campReportRoutes) // CHANGED: camp Reports (keep above "/blood-bank")
+router.use("/blood-bank/camp-dashboard", campDashboardRoutes) // CHANGED: camp Dashboard (keep above "/blood-bank")
+router.use("/blood-bank/camp-reviews", bankCampReviewRoutes) // CHANGED: keep above "/blood-bank"
+router.use("/donor/camp-reviews", donorCampReviewRoutes) // CHANGED
+router.use("/donor/camps", donorBloodCampRoutes) // CHANGED: donor camps + invites
+router.use("/blood-bank/camp-profile", campProfileRoutes) // CHANGED: camp Profile (keep above "/blood-bank")
 router.use("/blood-bank", bloodBankRoutes) // CHANGED: /api/blood-bank/verification (later blood-bank sub-routes go above this line)
 
+router.use("/donor/notifications", donorNotificationRoutes) // donor notifications
+router.use("/donor/dashboard", donorDashboardRoutes)
+router.use("/donor", donorRoutes) // donor verification
 router.use("/donor/blood-requests", donorBloodRequestRoutes) // CHANGED
 router.use("/cron", cronRoutes) // CHANGED: /api/cron/expire-blood-requests
 
+router.use("/public/camps", publicCampRoutes) // CHANGED: no login
+router.use("/public", publicBloodRoutes) // CHANGED: /api/public/blood-banks, /donors, /blood-summary
 router.use("/track", trackRoutes) // CHANGED: /api/track/:token (public, no login)
 
 module.exports = router
+
+
+

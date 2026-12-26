@@ -20,6 +20,8 @@ const {
   APPOINTMENT_POPULATE,
   toAppointmentData,
 } = require("../../services/appointment/appointmentService")
+const { getNewBookingStatus, getBookingStatusText } = require("../../services/hospital/hospitalBookingService") // CHANGED: auto-confirm
+const { expireOldPending } = require("../../services/appointment/appointmentExpiryService") // CHANGED
 const { refundAppointment } = require("../../services/payment/paymentService") //refund on cancel
 const { createNotification, notifyHospitalOfAppointment, notifyDoctorOfAppointment, getDoctorName } = require("../../services/common/notificationService") //  + notifyDoctorOfAppointment
 
@@ -114,6 +116,8 @@ class PatientAppointmentController {
   // ================= MY APPOINTMENTS =================
   // ?status=pending|confirmed|cancelled|completed (optional)
   getMyAppointments = async (req, res) => {
+    await expireOldPending({ patientId: req.user._id }) // CHANGED: first line, so the list shows the right status
+
     // CHANGED: unpaid holds are not real bookings, never show them
     const filter = { patientId: req.user._id, status: { $ne: APPOINTMENT_STATUS.PENDING_PAYMENT } }
 
@@ -256,7 +260,7 @@ class PatientAppointmentController {
     appointment.time = time
     appointment.startMinutes = slotToMinutes(time)
     if (!isPaid) appointment.fee = chamber.fee // CHANGED: paid booking keeps the fee it was paid for
-    appointment.status = APPOINTMENT_STATUS.PENDING
+    appointment.status = await getNewBookingStatus(chamber._id) // CHANGED: was always PENDING
 
     // 8. save (unique index stops two patients taking the same slot at once)
     try {
@@ -275,7 +279,7 @@ class PatientAppointmentController {
       userId: req.user._id,
       role: ROLES.PATIENT,
       type: NOTIFICATION_TYPES.APPOINTMENT,
-      message: `Your appointment with ${getDoctorName(saved)} is moved to ${saved.date} at ${saved.time}. Waiting for doctor to confirm.`,
+      message: `Your appointment with ${getDoctorName(saved)} is moved to ${saved.date} at ${saved.time}. ${getBookingStatusText(saved.status)}`, // CHANGED
       link: "appointments",
     })
 
@@ -289,10 +293,10 @@ class PatientAppointmentController {
     await notifyDoctorOfAppointment(
       saved,
       NOTIFICATION_TYPES.RESCHEDULE,
-      `${req.user.name} moved the appointment to ${saved.date} at ${saved.time}. Please confirm.`,
+      `${req.user.name} moved the appointment to ${saved.date} at ${saved.time}.${saved.status === APPOINTMENT_STATUS.PENDING ? " Please confirm." : ""}`, // CHANGED
     )
 
-    return sendSuccess(res, STATUS.OK, "Appointment rescheduled. Waiting for doctor to confirm.", {
+    return sendSuccess(res, STATUS.OK, `Appointment rescheduled. ${getBookingStatusText(saved.status)}`, { // CHANGED
       appointment: toAppointmentData(saved),
     })
   }

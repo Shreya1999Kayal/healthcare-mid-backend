@@ -12,7 +12,8 @@ const { ROLES, BLOOD_TARGET_TYPES } = require("../../utils/constants.utils.js")
 // CHANGED: new file, /api/blood-bank/patient-requests (blood bank + camp, after approval)
 const controller = new PatientBloodTargetController(BLOOD_TARGET_TYPES.BLOOD_BANK)
 
-router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK, ROLES.CAMP), requireApproval)
+// CHANGED: blood bank only (camp has no Blood requests section)
+router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK), requireApproval)
 
 /**
  * @swagger
@@ -40,7 +41,7 @@ router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK, ROLES.CAMP), require
  * /api/blood-bank/patient-requests/{id}/reject:
  *   patch:
  *     tags: [Blood Bank - Patient Requests]
- *     summary: "Reject with a reason (patient gets ₹25 back)"
+ *     summary: "Reject with a reason (patient gets ₹20 back)"
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -80,6 +81,8 @@ router.use(authMiddleware, authorizeRoles(ROLES.BLOOD_BANK, ROLES.CAMP), require
 router.get("/", controller.getRequests)
 router.patch("/:id/accept", controller.acceptRequest)
 router.patch("/:id/reject", validate(rejectBloodRequestSchema), controller.rejectRequest)
+// CHANGED: new route - bank can't deliver after accepting, patient is refunded
+router.patch("/:id/cancel", validate(rejectBloodRequestSchema), controller.cancelAccepted)
 router.patch("/:id/dispatch", controller.dispatchRequest)
 router.patch("/:id/deliver", controller.deliverRequest)
 

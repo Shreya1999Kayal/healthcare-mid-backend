@@ -235,6 +235,7 @@ const leaveSchema = Joi.object({
   from: dateRule("From date"),
   to: dateRule("To date"),
   reason: requiredText("Reason", 200),
+  cancelBookings: Joi.boolean(), // CHANGED: true = doctor agreed to cancel the booked patients
 })
 
 // CHANGED: one special day

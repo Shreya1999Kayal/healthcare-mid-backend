@@ -137,7 +137,8 @@ class DoctorPatientController {
           time: data.time,
           chamberName: data.chamber ? data.chamber.name : "",
           reason: data.reason,
-          diagnosis: diagnosisByAppointment.get(String(appointment._id)) || "",
+          // CHANGED: no prescription -> use the consultation notes
+          diagnosis: diagnosisByAppointment.get(String(appointment._id)) || appointment.consultation?.diagnosis || "",
         }
       })
 

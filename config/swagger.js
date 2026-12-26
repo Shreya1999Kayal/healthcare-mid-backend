@@ -355,6 +355,7 @@ const options = {
             from: { type: "string", example: "2026-12-24" },
             to: { type: "string", example: "2026-12-27" },
             reason: { type: "string", example: "Family holiday" },
+            cancelBookings: { type: "boolean", example: false }, // CHANGED
           },
         },
         // CHANGED: body for add special day

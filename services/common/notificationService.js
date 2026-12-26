@@ -2,6 +2,7 @@ const Notification = require("../../models/notification/Notification")
 const Chamber = require("../../models/doctor/Chamber") //  find the hospital of a booking
 const Hospital = require("../../models/hospital/Hospital") 
 const HospitalDoctor = require("../../models/hospital/HospitalDoctor") 
+const { APPROVED_LINK } = require("../hospital/hospitalDoctorService") // CHANGED
 const { ROLES, NOTIFICATION_TYPES, CHAMBER_TYPES } = require("../../utils/constants.utils.js") 
 const Doctor = require("../../models/doctor/Doctor") 
 const { getIO } = require("../../config/socket") // CHANGED: send notifications live through Socket.IO
@@ -30,7 +31,8 @@ const notifyHospitalOfAppointment = async (appointment, message) => {
     const chamber = await Chamber.findById(appointment.chamberId)
     if (!chamber || chamber.chamberType !== CHAMBER_TYPES.HOSPITAL || !chamber.hospitalId) return // private clinic -> no hospital
 
-    const link = await HospitalDoctor.findOne({ hospitalId: chamber.hospitalId, doctorId: appointment.doctorId })
+    // CHANGED: only an approved doctor's bookings notify the hospital
+    const link = await HospitalDoctor.findOne({ hospitalId: chamber.hospitalId, doctorId: appointment.doctorId, ...APPROVED_LINK })
     if (!link) return // doctor not added by this hospital
 
     const hospital = await Hospital.findById(chamber.hospitalId)

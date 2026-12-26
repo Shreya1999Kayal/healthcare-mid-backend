@@ -78,6 +78,10 @@ const getProfileData = (doctor, user) => {
     expertise: doctor.expertise,
     awards: doctor.awards,
     certifications: doctor.certifications,
+
+    // CHANGED: real rating, already saved when admin approves a review
+    rating: doctor.averageRating,
+    reviewsCount: doctor.totalReviews,
   }
 }
 

@@ -2,6 +2,8 @@ const Appointment = require("../../models/appointment/Appointment")
 const {
   CHAMBER_TYPES,
   STATUS,
+  APPOINTMENT_STATUS, // CHANGED: count upcoming bookings
+  QUEUE_STATUS, // CHANGED: leave skips the patient already inside
   ROLES, // CHANGED: for VISIBLE_DOCTOR_USER
   APPROVAL_STATUS, // CHANGED: for VISIBLE_DOCTOR_USER
 } = require("../../utils/constants.utils.js")
@@ -10,6 +12,7 @@ const Schedule = require("../../models/doctor/Schedule") // CHANGED: slot check 
 const Leave = require("../../models/doctor/Leave") // CHANGED: slot check needs leave
 const SpecialSchedule = require("../../models/doctor/SpecialSchedule") // CHANGED: slot check needs special day
 const { getTodayIso, getSlotPreview } = require("../doctor/slotService") // CHANGED: same preview as booking
+const { getHospitalBookingProblem } = require("../hospital/hospitalBookingService") // CHANGED: hospital settings
 const { releaseExpiredHolds } = require("../payment/paymentService") // CHANGED: free old unpaid holds
 
 // CHANGED: moved here from patient appointmentController, so appointment + payment controllers share one rule
@@ -96,7 +99,41 @@ const checkSlotBookable = async ({ doctor, chamberId, date, time, skipId }) => {
     return { error: { code: STATUS.CONFLICT, message: "Slot already booked. Please pick another." } }
   }
 
+  // CHANGED: 7. online booking off / hospital full (booking + reschedule both use this function)
+  const problem = await getHospitalBookingProblem(chamber, date, skipId)
+  if (problem) {
+    return { error: { code: STATUS.BAD_REQUEST, message: problem } }
+  }
+
   return { chamber }
+}
+
+// CHANGED: new - bookings that still need these chambers (today or later, not cancelled / completed)
+const countUpcomingBookings = async (chamberIds) => {
+  await releaseExpiredHolds() // old unpaid holds must not block the removal
+
+  return Appointment.countDocuments({
+    chamberId: { $in: chamberIds },
+    date: { $gte: getTodayIso() },
+    isActive: true,
+    status: {
+      $in: [APPOINTMENT_STATUS.PENDING_PAYMENT, APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED],
+    },
+  })
+}
+
+// CHANGED: new - booked patients inside the leave dates (chamberId null = all chambers)
+const findLeaveBookings = ({ doctorId, chamberId, from, to }) => {
+  const filter = {
+    doctorId,
+    date: { $gte: from, $lte: to },
+    isActive: true,
+    status: { $in: [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED] },
+    queueStatus: { $ne: QUEUE_STATUS.IN_CONSULTATION }, // patient already with the doctor stays
+  }
+  if (chamberId) filter.chamberId = chamberId
+
+  return Appointment.find(filter)
 }
 
 // Same populate for every list
@@ -158,6 +195,8 @@ module.exports = {
   slotToMinutes,
   getNowMinutes,
   getBookedTimes,
+  countUpcomingBookings, // CHANGED
+  findLeaveBookings, // CHANGED
   checkSlotBookable, // CHANGED
   APPOINTMENT_POPULATE,
   toAppointmentData,

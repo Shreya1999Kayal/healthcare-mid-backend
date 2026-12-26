@@ -2,6 +2,8 @@ const crypto = require("crypto")
 const razorpay = require("../../config/razorpay")
 const Appointment = require("../../models/appointment/Appointment")
 const Payment = require("../../models/payment/Payment")
+const Leave = require("../../models/doctor/Leave") // CHANGED
+require("../../models/blood/PatientBloodRequest") // CHANGED: so populate knows this model
 const {
   APPOINTMENT_STATUS,
   APPOINTMENT_PAYMENT_STATUS,
@@ -10,6 +12,8 @@ const {
   CHAMBER_TYPES, // CHANGED: receipt shows hospital name or clinic name
   PAYMENT_TYPES, // CHANGED: blood payments in the history
 } = require("../../utils/constants.utils.js")
+
+const { getNewBookingStatus } = require("../hospital/hospitalBookingService") // CHANGED: auto-confirm
 
 // CHANGED: new file, shared payment helpers
 
@@ -76,7 +80,24 @@ const markPaid = async (payment, razorpayPaymentId, razorpaySignature) => {
   await capturePayment(razorpayPaymentId, payment.amount) 
 
   const appointment = await Appointment.findById(payment.appointmentId)
-  appointment.status = APPOINTMENT_STATUS.PENDING
+
+  // CHANGED: doctor went on leave while the patient was paying -> refund, don't book
+  const leave = await Leave.findOne({
+    doctorId: appointment.doctorId,
+    chamberId: { $in: [appointment.chamberId, null] },
+    from: { $lte: appointment.date },
+    to: { $gte: appointment.date },
+  })
+  if (leave) {
+    await razorpay.payments.refund(razorpayPaymentId, { amount: payment.amount * 100 })
+    payment.status = PAYMENT_STATUS.REFUNDED
+    await payment.save()
+    appointment.isActive = false
+    await appointment.save()
+    return { error: "The doctor is on leave on this date. Your money will be refunded." }
+  }
+
+  appointment.status = await getNewBookingStatus(appointment.chamberId) // CHANGED: confirmed when the hospital auto-confirms
   appointment.paymentStatus = APPOINTMENT_PAYMENT_STATUS.PAID
   appointment.isActive = true // hold may have expired while paying
 
@@ -142,6 +163,11 @@ const PAYMENT_POPULATE = [
     populate: { path: "userId", select: "name" },
   },
   { path: "patientId", select: "name email" },
+  // CHANGED: details for blood payments
+  {
+    path: "bloodRequestId",
+    select: "patient group units hospitalName hospitalCity unitAmount providerAmount targetCount",
+  },
 ]
 
 // CHANGED: what React gets (signature, adminCommission, doctorShare are never sent)
@@ -152,6 +178,7 @@ const toPaymentData = (payment) => {
   const hospital = chamber ? chamber.hospitalId : null
   const doctor = payment.doctorId
   const patient = payment.patientId
+  const blood = payment.bloodRequestId // CHANGED: populated request, or null
 
   return {
     id: payment._id,
@@ -175,7 +202,20 @@ const toPaymentData = (payment) => {
     patient: patient ? { name: patient.name, email: patient.email } : null,
     type: payment.type || PAYMENT_TYPES.APPOINTMENT, // CHANGED: appointment | bloodRequest
     refundedAmount: payment.refundedAmount || 0, // CHANGED: ₹ refunded so far
-    bloodRequestId: payment.bloodRequestId || null, // CHANGED
+    bloodRequestId: blood ? blood._id : null, // CHANGED: only the id
+    // CHANGED: new
+    bloodRequest: blood
+      ? {
+          patient: blood.patient,
+          group: blood.group,
+          units: blood.units,
+          hospitalName: blood.hospitalName,
+          hospitalCity: blood.hospitalCity || "",
+          unitAmount: blood.unitAmount,
+          providerAmount: blood.providerAmount,
+          providerCount: blood.targetCount,
+        }
+      : null,
   }
 }
 

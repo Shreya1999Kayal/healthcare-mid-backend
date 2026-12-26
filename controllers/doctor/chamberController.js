@@ -4,6 +4,9 @@ const User = require("../../models/user/User")
 const Schedule = require("../../models/doctor/Schedule") // CHANGED
 const Leave = require("../../models/doctor/Leave") // CHANGED
 const SpecialSchedule = require("../../models/doctor/SpecialSchedule") // CHANGED
+const HospitalDoctor = require("../../models/hospital/HospitalDoctor") // CHANGED: hospital -> doctor links
+const { APPROVED_LINK } = require("../../services/hospital/hospitalDoctorService") // CHANGED: same "approved" rule as hospital side
+const { countUpcomingBookings } = require("../../services/appointment/appointmentService") // CHANGED: block delete when booked
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
 const { STATUS, ROLES, APPROVAL_STATUS, CHAMBER_TYPES } = require("../../utils/constants.utils.js")
 
@@ -12,8 +15,20 @@ const { STATUS, ROLES, APPROVAL_STATUS, CHAMBER_TYPES } = require("../../utils/c
 // Hospital fields React needs on the card
 const HOSPITAL_FIELDS = { path: "hospitalId", select: "hospitalName address city pincode phone" }
 
+// CHANGED: new - weekly schedule for the chamber card, null = not set yet
+const toScheduleData = (schedule) => {
+  if (!schedule) return null
+  return {
+    chamberId: schedule.chamberId,
+    days: schedule.days,
+    start: schedule.start,
+    end: schedule.end,
+    slotMinutes: schedule.slotMinutes,
+  }
+}
+
 // What React gets for one chamber (hospital type reads from the hospital)
-const toChamberData = (chamber) => {
+const toChamberData = (chamber, schedule) => { // CHANGED: + schedule
   const isHospital = chamber.chamberType === CHAMBER_TYPES.HOSPITAL
   const hospital = chamber.hospitalId // populated hospital, or null
 
@@ -30,6 +45,7 @@ const toChamberData = (chamber) => {
       room: chamber.room,
       fee: chamber.fee,
       available: chamber.available,
+      schedule: toScheduleData(schedule), // CHANGED
     }
   }
 
@@ -45,6 +61,7 @@ const toChamberData = (chamber) => {
     room: chamber.room,
     fee: chamber.fee,
     available: chamber.available,
+    schedule: toScheduleData(schedule), // CHANGED
   }
 }
 
@@ -63,6 +80,25 @@ const findApprovedHospital = async (hospitalId) => {
   return hospital
 }
 
+// CHANGED: hospitals that added this doctor AND admin approved it
+const getLinkedHospitalIds = async (doctorId) => {
+  const links = await HospitalDoctor.find({ doctorId, ...APPROVED_LINK }).select("hospitalId")
+  return links.map((link) => link.hospitalId)
+}
+
+// CHANGED: "" = doctor may open a chamber here, otherwise the error message
+const getLinkError = async (doctorId, hospital) => {
+  const link = await HospitalDoctor.findOne({ doctorId, hospitalId: hospital._id })
+
+  if (!link || link.status === APPROVAL_STATUS.REJECTED) {
+    return `${hospital.hospitalName} has not added you as a doctor.`
+  }
+  if (link.status === APPROVAL_STATUS.PENDING) {
+    return `${hospital.hospitalName} added you, but admin has not approved it yet.`
+  }
+  return ""
+}
+
 // Empty the fields of the other type (so switching type leaves no old data)
 const clearOtherFields = (body) => {
   if (body.chamberType === CHAMBER_TYPES.HOSPITAL) {
@@ -73,6 +109,7 @@ const clearOtherFields = (body) => {
 
 class ChamberController {
   // ================= HOSPITAL DROPDOWN =================
+  // CHANGED: only hospitals that added this doctor (admin approved), not every approved hospital
   getHospitalOptions = async (req, res) => {
     const users = await User.find({
       role: ROLES.HOSPITAL,
@@ -81,8 +118,12 @@ class ChamberController {
     }).select("_id")
 
     const userIds = users.map((user) => user._id)
+    const linkedHospitalIds = await getLinkedHospitalIds(req.doctor._id) // CHANGED
 
-    const hospitals = await Hospital.find({ userId: { $in: userIds } })
+    const hospitals = await Hospital.find({
+      _id: { $in: linkedHospitalIds }, // CHANGED
+      userId: { $in: userIds },
+    })
       .select("hospitalName city")
       .sort({ hospitalName: 1 })
 
@@ -101,8 +142,16 @@ class ChamberController {
       .populate(HOSPITAL_FIELDS)
       .sort({ createdAt: 1 })
 
+    // CHANGED: all schedules of this doctor in one query, then match by chamber
+    const schedules = await Schedule.find({ doctorId: req.doctor._id })
+
+    const list = chambers.map((chamber) => {
+      const schedule = schedules.find((item) => String(item.chamberId) === String(chamber._id))
+      return toChamberData(chamber, schedule)
+    })
+
     return sendSuccess(res, STATUS.OK, "Chambers fetched successfully.", {
-      chambers: chambers.map(toChamberData),
+      chambers: list, // CHANGED
     })
   }
 
@@ -113,7 +162,8 @@ class ChamberController {
       return sendError(res, STATUS.NOT_FOUND, "Chamber not found.")
     }
 
-    return sendSuccess(res, STATUS.OK, "Chamber fetched successfully.", { chamber: toChamberData(chamber) })
+    const schedule = await Schedule.findOne({ chamberId: chamber._id }) // CHANGED
+    return sendSuccess(res, STATUS.OK, "Chamber fetched successfully.", { chamber: toChamberData(chamber, schedule) }) // CHANGED
   }
 
   // ================= ADD =================
@@ -122,6 +172,12 @@ class ChamberController {
       const hospital = await findApprovedHospital(req.body.hospitalId)
       if (!hospital) {
         return sendError(res, STATUS.NOT_FOUND, "Hospital not found or not approved.")
+      }
+
+      // CHANGED: hospital must have added this doctor (and admin approved)
+      const linkError = await getLinkError(req.doctor._id, hospital)
+      if (linkError) {
+        return sendError(res, STATUS.FORBIDDEN, linkError)
       }
 
       // Same hospital only once per doctor
@@ -154,6 +210,12 @@ class ChamberController {
         return sendError(res, STATUS.NOT_FOUND, "Hospital not found or not approved.")
       }
 
+      // CHANGED: same link check as create
+      const linkError = await getLinkError(req.doctor._id, hospital)
+      if (linkError) {
+        return sendError(res, STATUS.FORBIDDEN, linkError)
+      }
+
       // Same hospital in another chamber of this doctor
       const duplicate = await Chamber.findOne({
         doctorId: req.doctor._id,
@@ -169,7 +231,9 @@ class ChamberController {
     await chamber.save()
     await chamber.populate(HOSPITAL_FIELDS)
 
-    const data = toChamberData(chamber)
+    // CHANGED: the slice replaces the whole chamber, so without this Days/Timing disappear
+    const schedule = await Schedule.findOne({ chamberId: chamber._id })
+    const data = toChamberData(chamber, schedule)
     return sendSuccess(res, STATUS.OK, `${data.name} updated.`, { chamber: data })
   }
 
@@ -183,7 +247,9 @@ class ChamberController {
     chamber.available = req.body.available
     await chamber.save()
 
-    const data = toChamberData(chamber)
+    // CHANGED: the slice replaces the whole chamber, so without this Days/Timing disappear
+    const schedule = await Schedule.findOne({ chamberId: chamber._id })
+    const data = toChamberData(chamber, schedule)
     const message = data.available ? `${data.name} is taking bookings.` : `${data.name} is paused.`
     return sendSuccess(res, STATUS.OK, message, { chamber: data })
   }
@@ -193,6 +259,16 @@ class ChamberController {
     const chamber = await findMyChamber(req)
     if (!chamber) {
       return sendError(res, STATUS.NOT_FOUND, "Chamber not found.")
+    }
+
+    // CHANGED: booked patients must be cancelled (and refunded) first
+    const bookings = await countUpcomingBookings([chamber._id])
+    if (bookings > 0) {
+      return sendError(
+        res,
+        STATUS.CONFLICT,
+        `This chamber has ${bookings} upcoming booking(s). Pause it, then cancel or complete them first.`,
+      )
     }
 
     await chamber.deleteOne()

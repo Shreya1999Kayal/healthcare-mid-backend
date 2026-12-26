@@ -26,6 +26,7 @@ const patientBloodRequestSchema = new mongoose.Schema(
 
     patient: { type: String, required: true, trim: true, maxlength: 100 },
     hospitalName: { type: String, required: true, trim: true, maxlength: 150 }, // where blood is needed
+    hospitalCity: { type: String, trim: true, maxlength: 100, default: "" },
     group: { type: String, enum: BLOOD_GROUPS, required: true },
     component: { type: String, enum: BLOOD_COMPONENTS, required: true },
     units: { type: Number, required: true, min: 1, max: BLOOD_REQUEST_UNITS_MAX },

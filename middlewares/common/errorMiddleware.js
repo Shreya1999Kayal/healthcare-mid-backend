@@ -53,7 +53,8 @@ const errorHandler = (error, req, res, next) => {
   }
 
   if (error.code === "LIMIT_FILE_SIZE") {
-    return sendError(res, STATUS.BAD_REQUEST, "Each file must be 5 MB or less.", { code: "FILE_TOO_LARGE" });
+    // CHANGED: no number here, because the limit is 4 MB or 2 MB depending on the form
+    return sendError(res, STATUS.BAD_REQUEST, "File is too large. Please upload a smaller file.", { code: "FILE_TOO_LARGE" })
   }
 
   if (error.name === "MulterError") {

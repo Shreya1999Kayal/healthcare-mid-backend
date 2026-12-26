@@ -1,8 +1,10 @@
 const BloodBank = require("../../models/bloodBank/BloodBank")
 const User = require("../../models/user/User")
+const Hospital = require("../../models/hospital/Hospital") // CHANGED: linked hospital dropdown
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
-const { STATUS, APPROVAL_STATUS, NOT_SUBMITTED } = require("../../utils/constants.utils.js")
+const { STATUS, ROLES, APPROVAL_STATUS, NOT_SUBMITTED } = require("../../utils/constants.utils.js")
 const fileUploadService = require("../../services/common/fileUploadService")
+const authService = require("../../services/user/authService") // CHANGED: to remove the refresh token after password change
 
 // CHANGED: same shape as BloodBankVerification in React
 const getVerificationData = (bank, user) => {
@@ -72,6 +74,29 @@ const getProfileData = (bank) => {
 }
 
 class BloodBankController {
+  // ================= HOSPITALS FOR THE "LINKED HOSPITAL" DROPDOWN ================= // CHANGED
+  getHospitalOptions = async (req, res) => {
+    const users = await User.find({
+      role: ROLES.HOSPITAL,
+      approvalStatus: APPROVAL_STATUS.APPROVED,
+      isActive: true,
+      isBlocked: false,
+    }).select("_id")
+
+    const userIds = users.map((user) => user._id)
+    const hospitals = await Hospital.find({ userId: { $in: userIds } })
+      .select("hospitalName city")
+      .sort({ hospitalName: 1 })
+
+    return sendSuccess(res, STATUS.OK, "Hospitals fetched successfully.", {
+      hospitals: hospitals.map((hospital) => ({
+        id: hospital._id,
+        name: hospital.hospitalName,
+        city: hospital.city,
+      })),
+    })
+  }
+
   // ================= GET VERIFICATION =================
   getVerification = async (req, res) => {
     const bank = await BloodBank.findOne({ userId: req.user._id })
@@ -219,6 +244,30 @@ class BloodBankController {
     return sendSuccess(res, STATUS.OK, "Profile photo deleted successfully.", {
       profile: getProfileData(bank),
     })
+  }
+
+  // ================= CHANGE PASSWORD ================= // CHANGED: same as hospital / doctor / patient changePassword
+  changePassword = async (req, res) => {
+    const { currentPassword, newPassword } = req.body
+
+    // req.user has no password, so read the user again with the password
+    const user = await User.findById(req.user._id).select("+password")
+    if (!user) {
+      return sendError(res, STATUS.NOT_FOUND, "Account not found.")
+    }
+
+    const isPasswordCorrect = await user.comparePassword(currentPassword)
+    if (!isPasswordCorrect) {
+      return sendError(res, STATUS.BAD_REQUEST, "Current password is incorrect.")
+    }
+
+    user.password = newPassword // pre("save") hashes it
+    user.tokenVersion = user.tokenVersion + 1 // all old access tokens stop working
+    await user.save()
+
+    await authService.deleteRefreshToken(user._id) // log out everywhere
+
+    return sendSuccess(res, STATUS.OK, "Password changed successfully. Please login again.")
   }
 }
 

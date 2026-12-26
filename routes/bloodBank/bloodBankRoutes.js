@@ -8,11 +8,29 @@ const validate = require("../../middlewares/common/validationMiddleware")
 const requireApproval = require("../../middlewares/common/approvalMiddleware") // CHANGED: profile is for approved accounts only
 const loadBloodBank = require("../../middlewares/bloodBank/bloodBankMiddleware") // CHANGED: puts the blood bank in req.bloodBank
 const { bloodBankVerificationSchema, bloodBankProfileSchema } = require("../../validators/bloodBank/bloodBankValidator") // CHANGED
+const { changePasswordSchema } = require("../../validators/doctor/doctorValidator") // CHANGED: same password rules as doctor, patient and hospital
 const { bloodBankDocumentsUpload, bloodBankPhotoUpload } = require("../../middlewares/common/uploadMiddleware") // CHANGED
 const { ROLES } = require("../../utils/constants.utils.js")
 
 // CHANGED: blood bank and camp organiser use the same verification form
 const BLOOD_ROLES = [ROLES.BLOOD_BANK, ROLES.CAMP]
+
+/**
+ * @swagger
+ * /api/blood-bank/hospitals:
+ *   get:
+ *     tags: [Blood Bank - Verification]
+ *     summary: Approved hospitals for the "Linked hospital" dropdown
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of hospitals (id, name, city)
+ *       401:
+ *         $ref: "#/components/responses/Unauthorized"
+ */
+// CHANGED: no requireApproval - the Verification form is filled before approval
+router.get("/hospitals", authMiddleware, authorizeRoles(...BLOOD_ROLES), BloodBankController.getHospitalOptions)
 
 /**
  * @swagger
@@ -125,7 +143,7 @@ router.put(
  *       403:
  *         $ref: "#/components/responses/Forbidden"
  */
-router.get("/profile", authMiddleware, authorizeRoles(...BLOOD_ROLES), requireApproval, loadBloodBank, BloodBankController.getProfile)
+router.get("/profile", authMiddleware, authorizeRoles(ROLES.BLOOD_BANK), requireApproval, loadBloodBank, BloodBankController.getProfile) // CHANGED: blood bank only (camp has /camp-profile)
 
 /**
  * @swagger
@@ -160,7 +178,7 @@ router.get("/profile", authMiddleware, authorizeRoles(...BLOOD_ROLES), requireAp
 router.put(
   "/profile",
   authMiddleware,
-  authorizeRoles(...BLOOD_ROLES),
+  authorizeRoles(ROLES.BLOOD_BANK), // CHANGED: blood bank only (camp has /camp-profile)
   requireApproval,
   loadBloodBank,
   validate(bloodBankProfileSchema),
@@ -212,6 +230,56 @@ router.delete(
   requireApproval,
   loadBloodBank,
   BloodBankController.deleteProfilePhoto,
+)
+
+// CHANGED: Settings routes
+
+/**
+ * @swagger
+ * /api/blood-bank/settings/password:
+ *   put:
+ *     tags: [Blood Bank - Settings]
+ *     summary: Change my password (logs out everywhere)
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [currentPassword, newPassword, confirmPassword]
+ *             properties:
+ *               currentPassword:
+ *                 type: string
+ *                 example: Old@1234
+ *               newPassword:
+ *                 type: string
+ *                 example: New@1234
+ *               confirmPassword:
+ *                 type: string
+ *                 example: New@1234
+ *     responses:
+ *       200:
+ *         description: Password changed, login again
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/SuccessResponse"
+ *       400:
+ *         $ref: "#/components/responses/BadRequest"
+ *       401:
+ *         $ref: "#/components/responses/Unauthorized"
+ *       403:
+ *         $ref: "#/components/responses/Forbidden"
+ */
+// CHANGED: no requireApproval / loadBloodBank - same as hospital, password is on the User model
+router.put(
+  "/settings/password",
+  authMiddleware,
+  authorizeRoles(...BLOOD_ROLES), // blood bank + camp organiser
+  validate(changePasswordSchema),
+  BloodBankController.changePassword,
 )
 
 module.exports = router

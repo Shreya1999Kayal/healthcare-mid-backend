@@ -28,6 +28,7 @@ const patientBloodTargetSchema = new mongoose.Schema(
 
     isPaid: { type: Boolean, default: false }, // provider sees it only after payment
     expiresAt: { type: Date, default: null },
+    expiryReminderSentAt: { type: Date, default: null },
 
     status: { type: String, enum: Object.values(BLOOD_TARGET_STATUS), default: BLOOD_TARGET_STATUS.PENDING },
     rejectReason: { type: String, trim: true, maxlength: BLOOD_REQUEST_NOTE_MAX, default: "" },
@@ -35,9 +36,10 @@ const patientBloodTargetSchema = new mongoose.Schema(
     acceptedAt: { type: Date, default: null },
     dispatchedAt: { type: Date, default: null },
     deliveredAt: { type: Date, default: null },
+    donatedAt: { type: Date, default: null },
     endedAt: { type: Date, default: null }, // rejected / cancelled / auto-cancelled / expired time
 
-    refundAmount: { type: Number, default: BLOOD_REFUND_AMOUNT }, // ₹25 (Seva keeps ₹5)
+    refundAmount: { type: Number, default: BLOOD_REFUND_AMOUNT }, // full ₹20 provider fee
     refundId: { type: String, default: "" },
     refundStatus: { type: String, enum: Object.values(REFUND_STATUS), default: REFUND_STATUS.NONE },
     refundedAt: { type: Date, default: null },
@@ -46,6 +48,7 @@ const patientBloodTargetSchema = new mongoose.Schema(
 )
 
 patientBloodTargetSchema.index({ targetUserId: 1, isPaid: 1, createdAt: -1 })
-patientBloodTargetSchema.index({ status: 1, expiresAt: 1 }) // 24-hour expiry
+patientBloodTargetSchema.index({ status: 1, expiresAt: 1 }) // automatic reply-window expiry
 
 module.exports = mongoose.model("PatientBloodTarget", patientBloodTargetSchema)
+

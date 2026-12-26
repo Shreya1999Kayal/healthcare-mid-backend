@@ -2,6 +2,7 @@ const mongoose = require("mongoose")
 const Appointment = require("../../models/appointment/Appointment")
 const Chamber = require("../../models/doctor/Chamber")
 const HospitalDoctor = require("../../models/hospital/HospitalDoctor")
+const { APPROVED_LINK } = require("../../services/hospital/hospitalDoctorService") // CHANGED
 const { sendSuccess } = require("../../utils/response.utils.js")
 const { STATUS, APPOINTMENT_STATUS, CHAMBER_TYPES } = require("../../utils/constants.utils.js")
 const { APPOINTMENT_POPULATE, toAppointmentData } = require("../../services/appointment/appointmentService")
@@ -19,7 +20,8 @@ class HospitalAppointmentController {
     const chamberIds = chambers.map((chamber) => chamber._id)
 
     // 2. doctors this hospital added (a removed doctor drops out)
-    const links = await HospitalDoctor.find({ hospitalId: req.hospital._id }).select("doctorId")
+    // CHANGED: only admin-approved doctors
+    const links = await HospitalDoctor.find({ hospitalId: req.hospital._id, ...APPROVED_LINK }).select("doctorId")
     const doctorIds = links.map((link) => link.doctorId)
 
     // new hospital -> nothing to show

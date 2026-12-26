@@ -4,7 +4,8 @@ const Chamber = require("../../models/doctor/Chamber")
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
 const { STATUS, APPOINTMENT_STATUS, QUEUE_STATUS } = require("../../utils/constants.utils.js")
 const { getTodayIso } = require("../../services/doctor/slotService")
-const { getOrder, getQueueStatus, buildQueue, finishAppointment } = require("../../services/doctor/queueService")
+// CHANGED: finishAppointment removed - only "Complete consultation" finishes a visit
+const { getOrder, getQueueStatus, buildQueue } = require("../../services/doctor/queueService")
 
 // CHANGED: new file, doctor Queue (req.doctor comes from loadDoctor)
 
@@ -69,21 +70,6 @@ class DoctorQueueController {
     return sendSuccess(res, STATUS.OK, "Patient moved to the end of the line.", await buildQueue(req.doctor._id))
   }
 
-  // ================= MARK DONE =================
-  markDone = async (req, res) => {
-    const appointment = await findQueueAppointment(req, req.params.id)
-    if (!appointment) {
-      return sendError(res, STATUS.NOT_FOUND, "Patient not found in today's queue.")
-    }
-    if (getQueueStatus(appointment) !== QUEUE_STATUS.IN_CONSULTATION) {
-      return sendError(res, STATUS.BAD_REQUEST, "Only the patient inside can be marked done.")
-    }
-
-    await finishAppointment(appointment)
-
-    return sendSuccess(res, STATUS.OK, "Consultation finished.", await buildQueue(req.doctor._id))
-  }
-
   // ================= CALL NEXT (one chamber) =================
   callNext = async (req, res) => {
     const { chamberId } = req.params
@@ -102,13 +88,13 @@ class DoctorQueueController {
       status: APPOINTMENT_STATUS.CONFIRMED,
     }
 
-    // 1. finish the patient inside (if any)
+    // CHANGED: don't finish the patient inside, their notes must be saved first
     const current = await Appointment.findOne({ ...base, queueStatus: QUEUE_STATUS.IN_CONSULTATION })
     if (current) {
-      await finishAppointment(current)
+      return sendError(res, STATUS.BAD_REQUEST, "Write notes and complete the current consultation first.")
     }
 
-    // 2. next one: checked in first, then not arrived, each in line order
+    // checked in first, then not arrived, each in line order
     // (null = old bookings saved before queueStatus existed)
     const line = await Appointment.find({
       ...base,
@@ -120,18 +106,16 @@ class DoctorQueueController {
       return aChecked - bChecked || getOrder(a) - getOrder(b)
     })[0]
 
-    if (!current && !next) {
+    // CHANGED: only "next" is checked now
+    if (!next) {
       return sendError(res, STATUS.BAD_REQUEST, "Nobody is waiting in this chamber.")
     }
 
-    if (next) {
-      next.queueStatus = QUEUE_STATUS.IN_CONSULTATION
-      next.calledAt = new Date()
-      await next.save()
-    }
+    next.queueStatus = QUEUE_STATUS.IN_CONSULTATION
+    next.calledAt = new Date()
+    await next.save()
 
-    const message = next ? "Next patient called." : "Current patient finished."
-    return sendSuccess(res, STATUS.OK, message, await buildQueue(req.doctor._id))
+    return sendSuccess(res, STATUS.OK, "Next patient called.", await buildQueue(req.doctor._id))
   }
 }
 

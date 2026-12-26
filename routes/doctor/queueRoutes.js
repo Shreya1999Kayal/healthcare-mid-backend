@@ -30,7 +30,7 @@ router.get("/", DoctorQueueController.getQueue)
  * /api/doctor/queue/call-next/{chamberId}:
  *   patch:
  *     tags: [Doctor - Queue]
- *     summary: Finish the patient inside and call the next one
+ *     summary: Call the next patient (error if someone is still inside)
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -84,25 +84,5 @@ router.patch("/:id/check-in", DoctorQueueController.checkIn)
  *         description: Queue updated
  */
 router.patch("/:id/skip", DoctorQueueController.skip)
-
-/**
- * @swagger
- * /api/doctor/queue/{id}/done:
- *   patch:
- *     tags: [Doctor - Queue]
- *     summary: Finish consultation (appointment becomes completed)
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Queue updated
- */
-router.patch("/:id/done", DoctorQueueController.markDone)
 
 module.exports = router

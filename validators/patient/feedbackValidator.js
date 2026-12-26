@@ -10,18 +10,46 @@ const {
 
 // CHANGED: patient writes a review
 const createFeedbackSchema = Joi.object({
-  appointmentId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
-    "string.empty": "Appointment is required",
-    "string.pattern.base": "Appointment is not valid",
-    "any.required": "Appointment is required",
-  }),
-  // CHANGED: doctor (default) or hospital
+  // CHANGED: targetType first, the two ids below depend on it
   targetType: Joi.string()
     .valid(...Object.values(REVIEW_TARGETS))
     .default(REVIEW_TARGETS.DOCTOR)
     .messages({
-      "any.only": "Review must be for a doctor or a hospital",
+      "any.only": "Pick a valid review target.",
     }),
+
+  // CHANGED: needed for doctor / hospital, not for blood bank
+  appointmentId: Joi.when("targetType", {
+    is: Joi.valid(REVIEW_TARGETS.BLOOD_BANK, REVIEW_TARGETS.DONOR),
+    then: Joi.string().allow("").strip(),
+    otherwise: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
+      "string.empty": "Appointment is required",
+      "string.pattern.base": "Appointment is not valid",
+      "any.required": "Appointment is required",
+    }),
+  }),
+
+  // CHANGED: needed only for blood bank
+  bloodRequestId: Joi.when("targetType", {
+    is: REVIEW_TARGETS.BLOOD_BANK,
+    then: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
+      "string.empty": "Blood request is required",
+      "string.pattern.base": "Blood request is not valid",
+      "any.required": "Blood request is required",
+    }),
+    otherwise: Joi.string().allow("").strip(),
+  }),
+
+  donorBloodTargetId: Joi.when("targetType", {
+    is: REVIEW_TARGETS.DONOR,
+    then: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
+      "string.empty": "Donation is required",
+      "string.pattern.base": "Donation is not valid",
+      "any.required": "Donation is required",
+    }),
+    otherwise: Joi.string().allow("").strip(),
+  }),
+
   rating: Joi.number().integer().min(REVIEW_RATING_MIN).max(REVIEW_RATING_MAX).required().messages({
     "number.base": "Rating is required",
     "number.min": `Rating must be at least ${REVIEW_RATING_MIN}`,
@@ -52,7 +80,45 @@ const moderateFeedbackSchema = Joi.object({
   }),
 })
 
+// CHANGED: camp review rules (same limits as patient reviews)
+const campRating = Joi.number().integer().min(REVIEW_RATING_MIN).max(REVIEW_RATING_MAX).required().messages({
+  "number.base": "Rating is required",
+  "number.min": `Rating must be at least ${REVIEW_RATING_MIN}`,
+  "number.max": `Rating cannot be more than ${REVIEW_RATING_MAX}`,
+  "any.required": "Rating is required",
+})
+const campComment = Joi.string().trim().min(REVIEW_COMMENT_MIN).max(REVIEW_COMMENT_MAX).required().messages({
+  "string.empty": "Comment is required",
+  "string.min": `Comment must be at least ${REVIEW_COMMENT_MIN} characters`,
+  "string.max": `Comment cannot exceed ${REVIEW_COMMENT_MAX} characters`,
+  "any.required": "Comment is required",
+})
+
+// CHANGED: donor reviews a camp (proof = camp registration)
+const donorCampReviewSchema = Joi.object({
+  campRegistrationId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
+    "string.empty": "Camp donation is required",
+    "string.pattern.base": "Camp donation is not valid",
+    "any.required": "Camp donation is required",
+  }),
+  rating: campRating,
+  comment: campComment,
+})
+
+// CHANGED: blood bank reviews a camp (proof = camp collection)
+const bankCampReviewSchema = Joi.object({
+  campCollectionId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
+    "string.empty": "Camp handover is required",
+    "string.pattern.base": "Camp handover is not valid",
+    "any.required": "Camp handover is required",
+  }),
+  rating: campRating,
+  comment: campComment,
+})
+
 module.exports = {
   createFeedbackSchema,
   moderateFeedbackSchema,
+  donorCampReviewSchema, // CHANGED
+  bankCampReviewSchema, // CHANGED
 }

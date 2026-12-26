@@ -36,7 +36,7 @@ class HospitalBloodRequestController {
   // ================= BLOOD BANKS FOR THE DROPDOWN =================
   getBloodBanks = async (req, res) => {
     const users = await User.find({
-      role: { $in: [ROLES.BLOOD_BANK, ROLES.CAMP] },
+      role: ROLES.BLOOD_BANK, // CHANGED: camps removed from the hospital dropdown
       approvalStatus: APPROVAL_STATUS.APPROVED,
       isActive: true,
       isBlocked: false,
@@ -75,6 +75,10 @@ class HospitalBloodRequestController {
     }
 
     const bankUser = await User.findById(bank.userId)
+    // CHANGED: only blood banks take hospital requests (not camps)
+    if (!bankUser || bankUser.role !== ROLES.BLOOD_BANK) {
+      return sendError(res, STATUS.BAD_REQUEST, "Only blood banks can receive blood requests.")
+    }
     if (!isBankOpen(bankUser)) {
       return sendError(res, STATUS.BAD_REQUEST, "This blood bank is not taking requests right now.")
     }

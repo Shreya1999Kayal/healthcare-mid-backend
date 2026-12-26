@@ -45,6 +45,9 @@ const bloodBankSchema = new mongoose.Schema(
     timings: { type: String, trim: true, maxlength: 100, default: "Open 24 hours" },
     about: { type: String, trim: true, maxlength: 1000, default: "" },
     profilePhoto: { type: fileSchema, default: () => ({}) }, // CHANGED: Cloudinary photo
+
+    // CHANGED: camp only - the Seva blood bank this camp sends its collected blood to
+    partnerBankId: { type: mongoose.Schema.Types.ObjectId, ref: "BloodBank", default: null },
   },
   { timestamps: true, versionKey: false },
 )

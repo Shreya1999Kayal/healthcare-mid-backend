@@ -30,6 +30,7 @@ const {
   toPaymentData, // CHANGED
 } = require("../../services/payment/paymentService")
 
+const { getNewBookingStatus, getBookingStatusText } = require("../../services/hospital/hospitalBookingService") // CHANGED: auto-confirm
 
 // CHANGED: new file, patient pays for a booking with Razorpay (replaces old POST /patient/appointments)
 
@@ -72,6 +73,8 @@ class PatientPaymentController {
     // 5. fee always from DB, never from React
     const fee = chamber.fee
     const isFree = fee === 0
+    // CHANGED: free booking -> confirmed or pending, paid booking -> waits for payment first
+    const newStatus = isFree ? await getNewBookingStatus(chamber._id) : APPOINTMENT_STATUS.PENDING_PAYMENT
 
     // 6. hold the slot (free chamber -> normal pending booking)
     let appointment
@@ -85,7 +88,7 @@ class PatientPaymentController {
         startMinutes: slotToMinutes(time),
         reason,
         fee,
-        status: isFree ? APPOINTMENT_STATUS.PENDING : APPOINTMENT_STATUS.PENDING_PAYMENT,
+        status: newStatus, // CHANGED
       })
     } catch (error) {
       if (error.code === 11000) {
@@ -101,7 +104,7 @@ class PatientPaymentController {
         userId: req.user._id,
         role: ROLES.PATIENT,
         type: NOTIFICATION_TYPES.APPOINTMENT,
-        message: `Your appointment on ${date} at ${time} is booked. Waiting for doctor to confirm.`,
+        message: `Your appointment on ${date} at ${time} is booked. ${getBookingStatusText(newStatus)}`, // CHANGED
         link: "appointments",
       })
 
@@ -192,7 +195,7 @@ class PatientPaymentController {
       userId: req.user._id,
       role: ROLES.PATIENT,
       type: NOTIFICATION_TYPES.PAYMENT,
-      message: `Payment of ₹${saved.fee} received. Your appointment with ${getDoctorName(saved)} on ${saved.date} at ${saved.time} is waiting for doctor to confirm.`,
+      message: `Payment of ₹${saved.fee} received. Your appointment with ${getDoctorName(saved)} on ${saved.date} at ${saved.time} is booked. ${getBookingStatusText(saved.status)}`, // CHANGED
       link: "appointments",
     })
 
@@ -203,7 +206,7 @@ class PatientPaymentController {
       `New paid appointment from ${req.user.name} on ${saved.date} at ${saved.time}.`,
     )
 
-    return sendSuccess(res, STATUS.OK, "Payment successful. Waiting for doctor to confirm.", {
+    return sendSuccess(res, STATUS.OK, `Payment successful. ${getBookingStatusText(saved.status)}`, { // CHANGED
       appointment: toAppointmentData(saved),
     })
   }

@@ -1,1 +1,2 @@
 onrender link = https://healthcare-mid-backend.onrender.com/api-docs/
+vercel link = https://healthcare-mid-backend.vercel.app/api-docs/

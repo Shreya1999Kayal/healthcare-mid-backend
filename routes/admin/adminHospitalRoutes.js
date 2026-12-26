@@ -20,6 +20,8 @@ const {
   ambulanceStatusSchema,
 } = require("../../validators/hospital/ambulanceValidator") // CHANGED
 const { ROLES } = require("../../utils/constants.utils.js")
+const AdminHospitalDoctorController = require("../../controllers/admin/adminHospitalDoctorController") // CHANGED
+const { rejectSchema } = require("../../validators/admin/adminValidator") // CHANGED: same reason rule as verification
 
 // Middleware on each route (not router.use), because PATCH /:userId/active and
 // DELETE /:userId stay in adminRoutes.js and must pass through this router untouched
@@ -468,5 +470,101 @@ router.patch("/ambulances/:id/complete", adminOnHospital, AmbulanceController.co
  *         description: data.ambulance
  */
 router.patch("/ambulances/:id/status", adminOnHospital, validate(ambulanceStatusSchema), AmbulanceController.changeStatus)
+
+// ================= DOCTORS (hospital's add-doctor requests) =================
+// CHANGED: new
+/**
+ * @swagger
+ * /api/admin/hospitals/{userId}/doctors:
+ *   get:
+ *     tags: [Admin - Hospital details]
+ *     summary: Doctors of this hospital (pending, approved, rejected)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: data.doctors
+ */
+router.get("/doctors", adminOnHospital, AdminHospitalDoctorController.getHospitalDoctorLinks)
+
+/**
+ * @swagger
+ * /api/admin/hospitals/{userId}/doctors/{linkId}/approve:
+ *   patch:
+ *     tags: [Admin - Hospital details]
+ *     summary: Approve a doctor request (doctor joins the hospital)
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: linkId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Approved
+ *       400:
+ *         description: Not pending, or doctor no longer verified
+ *       404:
+ *         $ref: "#/components/responses/NotFound"
+ */
+router.patch("/doctors/:linkId/approve", adminOnHospital, AdminHospitalDoctorController.approveHospitalDoctor)
+
+/**
+ * @swagger
+ * /api/admin/hospitals/{userId}/doctors/{linkId}/reject:
+ *   patch:
+ *     tags: [Admin - Hospital details]
+ *     summary: Reject a doctor request with a reason
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: linkId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [reason]
+ *             properties:
+ *               reason:
+ *                 type: string
+ *                 example: This doctor does not work at your hospital.
+ *     responses:
+ *       200:
+ *         description: Rejected
+ *       400:
+ *         description: Not pending / reason missing
+ *       404:
+ *         $ref: "#/components/responses/NotFound"
+ */
+router.patch(
+  "/doctors/:linkId/reject",
+  adminOnHospital,
+  validate(rejectSchema),
+  AdminHospitalDoctorController.rejectHospitalDoctor,
+)
 
 module.exports = router

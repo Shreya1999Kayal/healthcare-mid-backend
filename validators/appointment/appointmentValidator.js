@@ -32,7 +32,12 @@ const cancelAppointmentSchema = Joi.object({
 
 const appointmentStatusSchema = Joi.object({
   status: Joi.string()
-    .valid(APPOINTMENT_STATUS.CONFIRMED, APPOINTMENT_STATUS.COMPLETED, APPOINTMENT_STATUS.CANCELLED)
+    .valid(
+      APPOINTMENT_STATUS.CONFIRMED,
+      APPOINTMENT_STATUS.COMPLETED,
+      APPOINTMENT_STATUS.CANCELLED,
+      APPOINTMENT_STATUS.NO_SHOW, // CHANGED
+    )
     .required()
     .messages({
       "any.only": "Please select a valid status",

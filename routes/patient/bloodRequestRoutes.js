@@ -55,6 +55,7 @@ router.get("/providers", PatientBloodRequestController.getProviders)
  *               targets: { type: string, example: '[{"targetType":"hospital","targetId":"..."}]' }
  *               patient: { type: string }
  *               hospitalName: { type: string }
+ *               hospitalCity: { type: string }
  *               group: { type: string, example: "O-" }
  *               component: { type: string, enum: [whole-blood, prbc, platelets, plasma] }
  *               units: { type: integer, example: 2 }
@@ -171,6 +172,7 @@ router.post("/failed", validate(paymentFailedSchema), PatientBloodRequestControl
  *       200: { description: Confirmed }
  */
 router.get("/:id", PatientBloodRequestController.getRequest)
+router.get("/:id/targets/:targetId/donor-contact", PatientBloodRequestController.getDonorContact)
 router.post("/:id/create-order", PatientBloodRequestController.createOrder)
 router.patch("/:id/cancel", PatientBloodRequestController.cancelRequest)
 router.patch("/:id/targets/:targetId/cancel", PatientBloodRequestController.cancelTarget)

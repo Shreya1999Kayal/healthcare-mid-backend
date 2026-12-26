@@ -56,6 +56,26 @@ class VerificationController {
         link: "dashboard",
       })
     }
+    // CHANGED: blood bank / camp approved -> notify (role = user.role, both use the blood dashboard)
+    if (user.role === ROLES.BLOOD_BANK || user.role === ROLES.CAMP) {
+      const who = user.role === ROLES.CAMP ? "camp organiser account" : "blood bank"
+      await createNotification({
+        userId: user._id,
+        role: user.role,
+        type: NOTIFICATION_TYPES.SYSTEM,
+        message: `Your ${who} is verified. All sections are open now.`,
+        link: "dashboard",
+      })
+    }
+    if (user.role === ROLES.DONOR) {
+      await createNotification({
+        userId: user._id,
+        role: ROLES.DONOR,
+        type: NOTIFICATION_TYPES.SYSTEM,
+        message: "Your donor verification is approved. Your dashboard sections are now open.",
+        link: "dashboard",
+      })
+    }
 
     return sendSuccess(res, STATUS.OK, "Application approved.", {
       applicantId: user._id,
@@ -95,6 +115,26 @@ class VerificationController {
         type: NOTIFICATION_TYPES.SYSTEM,
         message: `Your application was rejected. Reason: ${reason}`,
         link: "application",
+      })
+    }
+
+    // CHANGED: blood bank / camp rejected -> notify with reason
+    if (user.role === ROLES.BLOOD_BANK || user.role === ROLES.CAMP) {
+      await createNotification({
+        userId: user._id,
+        role: user.role,
+        type: NOTIFICATION_TYPES.SYSTEM,
+        message: `Your verification was rejected. Reason: ${reason}`,
+        link: "verification",
+      })
+    }
+    if (user.role === ROLES.DONOR) {
+      await createNotification({
+        userId: user._id,
+        role: ROLES.DONOR,
+        type: NOTIFICATION_TYPES.SYSTEM,
+        message: `Your donor verification was rejected. Reason: ${reason}`,
+        link: "verification",
       })
     }
 

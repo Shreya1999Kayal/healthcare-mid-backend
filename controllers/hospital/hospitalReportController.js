@@ -96,7 +96,8 @@ class HospitalReportController {
       { key: "appointments", label: "Appointments", value: now.appointments, previous: before.appointments, format: "number" },
       { key: "admissions", label: "Admissions", value: now.admissions, previous: before.admissions, format: "number" },
       { key: "emergency", label: "Emergency cases", value: now.emergency, previous: before.emergency, format: "number" },
-      { key: "occupancy", label: "Bed occupancy", value: occupancy, previous: 0, format: "percent" },
+      // CHANGED: null = no old bed data to compare with (was 0)
+      { key: "occupancy", label: "Bed occupancy", value: occupancy, previous: null, format: "percent" },
       { key: "revenue", label: "Revenue", value: now.revenue, previous: before.revenue, format: "currency" },
     ]
 

@@ -70,7 +70,7 @@ router.get("/", DoctorAppointmentController.getDoctorAppointments)
  *             properties:
  *               status:
  *                 type: string
- *                 enum: [confirmed, completed, cancelled]
+ *                 enum: [confirmed, completed, cancelled, no-show]
  *               cancelReason:
  *                 type: string
  *     responses:

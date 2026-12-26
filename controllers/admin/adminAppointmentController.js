@@ -57,6 +57,7 @@ class AdminAppointmentController {
       confirmed: await countOf(APPOINTMENT_STATUS.CONFIRMED),
       completed: await countOf(APPOINTMENT_STATUS.COMPLETED),
       cancelled: await countOf(APPOINTMENT_STATUS.CANCELLED),
+      "no-show": await countOf(APPOINTMENT_STATUS.NO_SHOW), // CHANGED
     }
 
     // dropdowns: only doctors / hospitals that have bookings

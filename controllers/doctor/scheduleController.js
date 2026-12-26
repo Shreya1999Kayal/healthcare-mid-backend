@@ -4,9 +4,18 @@ const Schedule = require("../../models/doctor/Schedule")
 const Leave = require("../../models/doctor/Leave")
 const SpecialSchedule = require("../../models/doctor/SpecialSchedule")
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
-const { STATUS, ALL_CHAMBERS } = require("../../utils/constants.utils.js")
+const {
+  STATUS,
+  ALL_CHAMBERS,
+  ROLES, // CHANGED
+  APPOINTMENT_STATUS, // CHANGED
+  APPOINTMENT_PAYMENT_STATUS, // CHANGED
+  NOTIFICATION_TYPES, // CHANGED
+} = require("../../utils/constants.utils.js")
 const { toMinutes, getTodayIso, getSlotPreview } = require("../../services/doctor/slotService")
-const { getBookedTimes } = require("../../services/appointment/appointmentService") // CHANGED
+const { getBookedTimes, findLeaveBookings } = require("../../services/appointment/appointmentService") // CHANGED
+const { refundAppointment } = require("../../services/payment/paymentService") // CHANGED
+const { createNotification, notifyHospitalOfAppointment } = require("../../services/common/notificationService") // CHANGED
 
 // CHANGED: new file, same flow as chamberController
 
@@ -53,14 +62,53 @@ const isOverlap = (startA, endA, startB, endB) =>
 // name shown in the error message
 const getChamberLabel = (chamber) => {
   if (!chamber) return "another chamber"
-  return chamber.clinicName || chamber.hospitalId?.name || "another chamber"
+  return chamber.clinicName || chamber.hospitalId?.hospitalName || "another chamber" // CHANGED: Hospital model has hospitalName, not name
 }
 
 // same populate for every clash query
 const CHAMBER_POPULATE = {
   path: "chamberId",
   select: "clinicName hospitalId",
-  populate: { path: "hospitalId", select: "name" },
+  populate: { path: "hospitalId", select: "hospitalName" }, // CHANGED: same reason
+}
+
+// CHANGED: new - cancel + refund + notify each booking, returns how many worked and failed
+const cancelLeaveBookings = async (bookings, doctorName) => {
+  let cancelled = 0
+  let failed = 0
+
+  for (const appointment of bookings) {
+    try {
+      appointment.status = APPOINTMENT_STATUS.CANCELLED
+      appointment.isActive = false
+      appointment.cancelReason = "Doctor is on leave"
+      appointment.cancelledBy = "doctor"
+      await refundAppointment(appointment) // refund fails -> goes to catch, booking is not saved as cancelled
+      await appointment.save()
+      cancelled = cancelled + 1
+    } catch (error) {
+      console.log("Error in cancelLeaveBookings - ", error.message)
+      failed = failed + 1
+      continue // next patient
+    }
+
+    const refundText =
+      appointment.paymentStatus === APPOINTMENT_PAYMENT_STATUS.REFUNDED ? " Your payment will be refunded." : ""
+
+    await createNotification({
+      userId: appointment.patientId,
+      role: ROLES.PATIENT,
+      type: NOTIFICATION_TYPES.APPOINTMENT,
+      message: `${doctorName} is on leave, so your appointment on ${appointment.date} at ${appointment.time} is cancelled.${refundText}`,
+      link: "appointments",
+    })
+    await notifyHospitalOfAppointment(
+      appointment,
+      `${doctorName} is on leave. The appointment on ${appointment.date} at ${appointment.time} is cancelled.`,
+    )
+  }
+
+  return { cancelled, failed }
 }
 
 class ScheduleController {
@@ -135,7 +183,7 @@ class ScheduleController {
 
   // ================= ADD LEAVE =================
   addLeave = async (req, res) => {
-    const { chamberId, from, to, reason } = req.body
+    const { chamberId, from, to, reason, cancelBookings } = req.body // CHANGED: + cancelBookings
 
     if (from < getTodayIso()) {
       return sendError(res, STATUS.BAD_REQUEST, "From date can't be in the past.")
@@ -154,6 +202,19 @@ class ScheduleController {
       leaveChamberId = chamber._id
     }
 
+    // CHANGED: patients already booked -> ask the doctor first, nothing is saved yet
+    const search = { doctorId: req.doctor._id, chamberId: leaveChamberId, from, to }
+    const booked = await findLeaveBookings(search)
+    if (booked.length > 0 && !cancelBookings) {
+      return sendError(
+        res,
+        STATUS.CONFLICT,
+        `Dates not blocked. Patients already booked on these dates: ${booked.length}.`,
+        { data: { bookedCount: booked.length } },
+      )
+    }
+
+    // leave is saved first, so no new booking can come in while we cancel
     const leave = await Leave.create({
       doctorId: req.doctor._id,
       chamberId: leaveChamberId,
@@ -162,7 +223,18 @@ class ScheduleController {
       reason,
     })
 
-    return sendSuccess(res, STATUS.CREATED, "Dates blocked.", { leave: toLeaveData(leave) })
+    // CHANGED: read again (someone may have booked in between), then cancel
+    let message = "Dates blocked."
+    if (cancelBookings) {
+      const bookings = await findLeaveBookings(search)
+      const { cancelled, failed } = await cancelLeaveBookings(bookings, req.user.name)
+      message = `Dates blocked. Bookings cancelled: ${cancelled}.`
+      if (failed > 0) {
+        message = `${message} Could not cancel: ${failed}. Please cancel them from Appointments.`
+      }
+    }
+
+    return sendSuccess(res, STATUS.CREATED, message, { leave: toLeaveData(leave) })
   }
 
   // ================= REMOVE LEAVE =================

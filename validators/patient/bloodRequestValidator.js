@@ -22,6 +22,10 @@ const createPatientBloodRequestSchema = Joi.object({
     "string.empty": "Hospital name is required",
     "any.required": "Hospital name is required",
   }),
+  hospitalCity: Joi.string().trim().max(100).required().messages({
+    "string.empty": "Hospital city is required",
+    "any.required": "Hospital city is required",
+  }),
   group: Joi.string().valid(...BLOOD_GROUPS).required().messages({
     "any.only": "Pick a blood group",
     "any.required": "Pick a blood group",

@@ -18,9 +18,23 @@ app.set("trust proxy", 1)
 app.use(helmet({ contentSecurityPolicy: false }))
 
 // Only your React app may call this API from the browser
+// app.use(
+//   cors({
+//     origin: [process.env.FRONTEND_URL, "http://localhost:5173"], // CHANGED: live frontend + local Vite
+//     credentials: true,
+//   }),
+// )
+
 app.use(
   cors({
-    origin: [process.env.FRONTEND_URL, "http://localhost:5173"], // CHANGED: live frontend + local Vite
+    origin: (origin, callback) => {
+      const allowed =
+        !origin || // Postman, server-to-server
+        origin === process.env.FRONTEND_URL ||
+        origin === "http://localhost:5173" ||
+        /^https:\/\/healthcare-mid-frontend-[a-z0-9-]+\.vercel\.app$/.test(origin) // CHANGED: Vercel preview links
+      callback(null, allowed)
+    },
     credentials: true,
   }),
 )

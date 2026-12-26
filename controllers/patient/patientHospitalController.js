@@ -5,6 +5,7 @@ const Department = require("../../models/hospital/Department")
 const Branch = require("../../models/hospital/Branch")
 const HospitalBed = require("../../models/hospital/HospitalBed")
 const HospitalDoctor = require("../../models/hospital/HospitalDoctor")
+const { APPROVED_LINK } = require("../../services/hospital/hospitalDoctorService") // CHANGED
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
 const { STATUS, ROLES, APPROVAL_STATUS, DEPARTMENT_STATUS, BRANCH_STATUS } = require("../../utils/constants.utils.js")
 
@@ -176,7 +177,8 @@ class PatientHospitalController {
     const wards = await HospitalBed.find({ hospitalId: hospital._id }).select("category total occupied")
 
     // doctors this hospital added, only admin-approved + active ones
-    const links = await HospitalDoctor.find({ hospitalId: hospital._id }).populate(
+    // CHANGED: pending / rejected doctors are not shown to patients
+    const links = await HospitalDoctor.find({ hospitalId: hospital._id, ...APPROVED_LINK }).populate(
       "doctorId",
       "userId specialisation qualification experience profilePhoto inPersonFee",
     )

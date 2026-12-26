@@ -53,6 +53,7 @@ const imageUpload = multer({ storage, fileFilter: imageFilter, limits: { fileSiz
 const doctorPhotoUpload = imageUpload.single("photo")
 const patientPhotoUpload = imageUpload.single("photo") // CHANGED: patient profile photo, same rules as doctor
 const bloodBankPhotoUpload = imageUpload.single("photo") // CHANGED: blood bank / camp profile photo, same rules as doctor
+const donorPhotoUpload = imageUpload.single("photo")
 const adminPhotoUpload = imageUpload.single("photo") // CHANGED: admin profile photo, same rules as patient
 
 // CHANGED: medical record -> PDF or image (the uploads above allow only one of the two)
@@ -69,6 +70,14 @@ const recordUpload = multer({ storage, fileFilter: recordFilter, limits: { fileS
 
 // CHANGED: one file, key "file" -> req.file
 const medicalRecordUpload = recordUpload.single("file")
+
+// Donor verification files: identity document and blood group report.
+const DONOR_FILE_SIZE = 2 * 1024 * 1024 // keep both files under the hosting request-body limit
+const donorFileUpload = multer({ storage, fileFilter: recordFilter, limits: { fileSize: DONOR_FILE_SIZE } })
+const donorDocumentsUpload = donorFileUpload.fields([
+  { name: "identityProof", maxCount: 1 },
+  { name: "bloodGroupReport", maxCount: 1 },
+])
 
 // CHANGED: patient blood request -> prescription + blood group test report (PDF or image)
 // 2 MB each: both files go in one request and Vercel rejects a body over 4.5 MB
@@ -91,9 +100,11 @@ module.exports = {
   doctorPhotoUpload,
   patientPhotoUpload,
   bloodBankPhotoUpload, // CHANGED
+  donorPhotoUpload,
   medicalRecordUpload, // CHANGED: patient medical records
   hospitalPhotosUpload, // CHANGED: hospital profile photos
   HOSPITAL_PHOTO_LIMIT, // CHANGED: used by the controller to check the total
   adminPhotoUpload, // CHANGED: admin profile photo
   bloodRequestFilesUpload, // CHANGED: patient blood request files
+  donorDocumentsUpload,
 }
