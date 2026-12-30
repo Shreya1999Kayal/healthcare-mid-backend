@@ -99,22 +99,24 @@ const toDoctorCard = (doctor, user, chambers) => ({
   consultationType: doctor.consultationType,
   cities: getCities(chambers),
   chamberCount: chambers.length,
-  averageRating: doctor.averageRating || 0, // CHANGED: details page gets it too
-  totalReviews: doctor.totalReviews || 0, // CHANGED
+  averageRating: doctor.averageRating || 0,
+  totalReviews: doctor.totalReviews || 0,
+  // CHANGED: moved here from toDoctorDetails, so the list card gets them too
+  email: doctor.settings?.showEmail ? user.email : "",
+  phone: doctor.settings?.showPhone ? doctor.phone : "",
 })
 
 // Doctor details page = card + more profile + chambers
 // email / phone only when the doctor turned them on in Settings
 const toDoctorDetails = (doctor, user, chambers) => ({
-  ...toDoctorCard(doctor, user, chambers),
+  ...toDoctorCard(doctor, user, chambers), // CHANGED: email and phone now come from here
   gender: doctor.gender,
   medicalCollege: doctor.medicalCollege,
   bio: doctor.bio,
   expertise: doctor.expertise,
   awards: doctor.awards,
   certifications: doctor.certifications,
-  email: doctor.settings?.showEmail ? user.email : "",
-  phone: doctor.settings?.showPhone ? doctor.phone : "",
+  // CHANGED: removed email and phone lines (already in the card)
   acceptNewPatients: doctor.settings ? doctor.settings.acceptNewPatients : true,
   chambers: chambers.map(toChamberData),
 })

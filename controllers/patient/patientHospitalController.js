@@ -5,9 +5,10 @@ const Department = require("../../models/hospital/Department")
 const Branch = require("../../models/hospital/Branch")
 const HospitalBed = require("../../models/hospital/HospitalBed")
 const HospitalDoctor = require("../../models/hospital/HospitalDoctor")
+const Feedback = require("../../models/patient/Feedback") // CHANGED: for patient reviews
 const { APPROVED_LINK } = require("../../services/hospital/hospitalDoctorService") // CHANGED
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
-const { STATUS, ROLES, APPROVAL_STATUS, DEPARTMENT_STATUS, BRANCH_STATUS } = require("../../utils/constants.utils.js")
+const { STATUS, ROLES, APPROVAL_STATUS, DEPARTMENT_STATUS, BRANCH_STATUS, REVIEW_TARGETS } = require("../../utils/constants.utils.js") // CHANGED: REVIEW_TARGETS
 
 // CHANGED: new file, patient "Find Hospitals" (same flow as patientDoctorController)
 
@@ -55,17 +56,19 @@ const toHospitalCard = (hospital, departments, branches, wards) => ({
   freeBeds: countFreeBeds(wards),
 })
 
-// Wards grouped by category -> [{ category, total, free }]
+// CHANGED: also sends cheapest price and ventilators
 const groupBedsByCategory = (wards) => {
   const groups = []
   wards.forEach((ward) => {
     let group = groups.find((item) => item.category === ward.category)
     if (!group) {
-      group = { category: ward.category, total: 0, free: 0 }
+      group = { category: ward.category, total: 0, free: 0, priceFrom: ward.pricePerDay, ventilators: 0 } // CHANGED
       groups.push(group)
     }
     group.total += ward.total
     group.free += Math.max(0, ward.total - ward.occupied)
+    group.ventilators += ward.ventilators // CHANGED
+    if (ward.pricePerDay < group.priceFrom) group.priceFrom = ward.pricePerDay // CHANGED: cheapest ward
   })
   return groups
 }
@@ -172,9 +175,9 @@ class PatientHospitalController {
       .select("name head floor phone opdTimings services")
       .sort({ name: 1 })
     const branches = await Branch.find({ hospitalId: hospital._id, status: BRANCH_STATUS.ACTIVE })
-      .select("name city address pincode phone emergency24x7 isMain")
+      .select("name city address pincode phone emergency24x7 isMain lat lng") // CHANGED: lat lng
       .sort({ isMain: -1, name: 1 })
-    const wards = await HospitalBed.find({ hospitalId: hospital._id }).select("category total occupied")
+    const wards = await HospitalBed.find({ hospitalId: hospital._id }).select("category total occupied pricePerDay ventilators") // CHANGED
 
     // doctors this hospital added, only admin-approved + active ones
     // CHANGED: pending / rejected doctors are not shown to patients
@@ -203,6 +206,18 @@ class PatientHospitalController {
       })
     })
 
+    // CHANGED: only admin-approved reviews of this hospital, newest first
+    const feedbacks = await Feedback.find({
+      hospitalId: hospital._id,
+      targetType: REVIEW_TARGETS.HOSPITAL,
+      status: APPROVAL_STATUS.APPROVED,
+    })
+      .populate("patientId", "name")
+      .sort({ createdAt: -1 })
+
+    const ratingSum = feedbacks.reduce((sum, item) => sum + item.rating, 0)
+    const averageRating = feedbacks.length > 0 ? Math.round((ratingSum / feedbacks.length) * 10) / 10 : 0
+
     return sendSuccess(res, STATUS.OK, "Hospital fetched successfully.", {
       hospital: {
         ...toHospitalCard(hospital, departments, branches, wards),
@@ -211,6 +226,29 @@ class PatientHospitalController {
         email: hospital.email,
         phone: hospital.phone,
         emergencyPhone: hospital.emergencyPhone,
+
+        // CHANGED: details the hospital saved in its own Profile section
+        tagline: hospital.tagline,
+        about: hospital.about,
+        website: hospital.website,
+        openingHours: hospital.openingHours,
+        specialities: hospital.specialities,
+        facilities: hospital.facilities,
+        insurance: hospital.insurance,
+        accreditations: hospital.accreditations,
+        photos: hospital.photos.map((photo) => ({ id: photo._id, url: photo.url })),
+
+        // CHANGED: reviews (latest 20)
+        averageRating,
+        totalReviews: feedbacks.length,
+        reviews: feedbacks.slice(0, 20).map((item) => ({
+          id: item._id,
+          patientName: item.patientId ? item.patientId.name : "",
+          rating: item.rating,
+          comment: item.comment,
+          createdAt: item.createdAt,
+        })),
+
         departmentList: departments.map((item) => ({
           id: item._id,
           name: item.name,
@@ -229,6 +267,8 @@ class PatientHospitalController {
           phone: item.phone,
           emergency: item.emergency24x7,
           isMain: item.isMain,
+          lat: item.lat, // CHANGED: map pin for Get directions
+          lng: item.lng, // CHANGED
         })),
         beds: groupBedsByCategory(wards),
         doctors,
