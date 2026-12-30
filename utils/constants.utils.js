@@ -77,6 +77,20 @@ const DEPARTMENT_STATUS = {
 // CHANGED: bed types, same values as BedCategory in React
 const BED_CATEGORIES = ["general", "semi-private", "private", "icu", "nicu", "emergency"]
 
+// CHANGED: ward facilities, same list as wardFacilities in React
+const WARD_FACILITIES = [
+  "AC",
+  "Attached bathroom",
+  "TV",
+  "Wi-Fi",
+  "Hot water",
+  "Meals included",
+  "Attendant bed",
+  "Locker",
+  "Nurse call bell",
+  "Oxygen supply",
+]
+
 // CHANGED: ambulance values (same as React)
 const AMBULANCE_TYPES = ["bls", "als", "patient-transport", "neonatal"]
 
@@ -481,6 +495,7 @@ module.exports = {
   DEPARTMENT_STATUS, // CHANGED: export so the model and validator can use it
   REVIEW_ROLES, // CHANGED
   BED_CATEGORIES, // CHANGED: used by the ward model and validator
+  WARD_FACILITIES, // CHANGED
   AMBULANCE_TYPES, // CHANGED
   AMBULANCE_STATUS, // CHANGED
   AMBULANCE_EQUIPMENT, // CHANGED

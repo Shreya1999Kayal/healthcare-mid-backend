@@ -178,7 +178,7 @@ class PatientHospitalController {
       .select("name city address pincode phone emergency24x7 isMain lat lng") // CHANGED: lat lng
       .sort({ isMain: -1, name: 1 })
     const wards = await HospitalBed.find({ hospitalId: hospital._id })
-      .select("name category floor total occupied pricePerDay ventilators") // CHANGED: name and floor
+      .select("name category floor total occupied pricePerDay ventilators facilities") // CHANGED: facilities
       .sort({ category: 1, name: 1 }) // CHANGED
 
     // doctors this hospital added, only admin-approved + active ones
@@ -284,6 +284,7 @@ class PatientHospitalController {
           free: Math.max(0, item.total - item.occupied),
           pricePerDay: item.pricePerDay,
           ventilators: item.ventilators,
+          facilities: item.facilities, // CHANGED
         })),
         doctors,
       },

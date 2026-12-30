@@ -12,6 +12,7 @@ const toWardData = (ward) => ({
   occupied: ward.occupied,
   pricePerDay: ward.pricePerDay,
   ventilators: ward.ventilators,
+  facilities: ward.facilities, // CHANGED
 })
 
 // Only this hospital's ward (another hospital's id gives "not found")

@@ -1,5 +1,5 @@
 const Joi = require("joi")
-const { BED_CATEGORIES } = require("../../utils/constants.utils.js")
+const { BED_CATEGORIES, WARD_FACILITIES } = require("../../utils/constants.utils.js") // CHANGED
 
 // CHANGED: add and edit use the same rules
 const wardSchema = Joi.object({
@@ -35,6 +35,14 @@ const wardSchema = Joi.object({
   ventilators: Joi.number().integer().min(0).default(0).messages({
     "number.min": "Ventilators can't be negative",
   }),
+  // CHANGED: only names from the list, each one once
+  facilities: Joi.array()
+    .items(Joi.string().valid(...WARD_FACILITIES))
+    .unique()
+    .messages({
+      "any.only": "Pick facilities from the list",
+      "array.unique": "Same facility is added twice",
+    }),
 })
 
 // CHANGED: 1 = admit, -1 = discharge

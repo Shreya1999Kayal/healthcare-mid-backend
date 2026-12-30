@@ -1,5 +1,5 @@
 const mongoose = require("mongoose")
-const { BED_CATEGORIES } = require("../../utils/constants.utils.js")
+const { BED_CATEGORIES, WARD_FACILITIES } = require("../../utils/constants.utils.js") // CHANGED
 
 // CHANGED: one document = one ward (same names as HospitalWard in React)
 const hospitalBedSchema = new mongoose.Schema(
@@ -14,6 +14,7 @@ const hospitalBedSchema = new mongoose.Schema(
     occupied: { type: Number, default: 0, min: 0 }, // changes with Admit / Discharge
     pricePerDay: { type: Number, required: true, min: 0 },
     ventilators: { type: Number, default: 0, min: 0 },
+    facilities: [{ type: String, enum: WARD_FACILITIES }], // CHANGED: what this ward has
   },
   {
     timestamps: true,
