@@ -177,7 +177,9 @@ class PatientHospitalController {
     const branches = await Branch.find({ hospitalId: hospital._id, status: BRANCH_STATUS.ACTIVE })
       .select("name city address pincode phone emergency24x7 isMain lat lng") // CHANGED: lat lng
       .sort({ isMain: -1, name: 1 })
-    const wards = await HospitalBed.find({ hospitalId: hospital._id }).select("category total occupied pricePerDay ventilators") // CHANGED
+    const wards = await HospitalBed.find({ hospitalId: hospital._id })
+      .select("name category floor total occupied pricePerDay ventilators") // CHANGED: name and floor
+      .sort({ category: 1, name: 1 }) // CHANGED
 
     // doctors this hospital added, only admin-approved + active ones
     // CHANGED: pending / rejected doctors are not shown to patients
@@ -271,6 +273,18 @@ class PatientHospitalController {
           lng: item.lng, // CHANGED
         })),
         beds: groupBedsByCategory(wards),
+        // CHANGED: every ward with full details
+        wards: wards.map((item) => ({
+          id: item._id,
+          name: item.name,
+          category: item.category,
+          floor: item.floor,
+          total: item.total,
+          occupied: item.occupied,
+          free: Math.max(0, item.total - item.occupied),
+          pricePerDay: item.pricePerDay,
+          ventilators: item.ventilators,
+        })),
         doctors,
       },
     })
