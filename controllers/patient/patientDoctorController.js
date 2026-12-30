@@ -102,8 +102,8 @@ const toDoctorCard = (doctor, user, chambers) => ({
   averageRating: doctor.averageRating || 0,
   totalReviews: doctor.totalReviews || 0,
   // CHANGED: moved here from toDoctorDetails, so the list card gets them too
-  email: doctor.settings?.showEmail ? user.email : "",
-  phone: doctor.settings?.showPhone ? doctor.phone : "",
+  email: "", // CHANGED: never shown to patients
+  phone: "", // CHANGED: never shown to patients
 })
 
 // Doctor details page = card + more profile + chambers
@@ -132,6 +132,24 @@ const findVisibleDoctor = async (doctorId) => {
   if (!user) return null
 
   return { doctor, user }
+}
+
+// CHANGED: new, weekly hours + coming special days + coming leaves of one chamber
+const toChamberTimings = (chamber, schedules, specials, leaves) => {
+  const chamberId = String(chamber._id)
+  const schedule = schedules.find((item) => String(item.chamberId) === chamberId)
+
+  return {
+    // null = doctor has not set weekly hours yet
+    weekly: schedule ? { days: schedule.days, start: schedule.start, end: schedule.end } : null,
+    specialDays: specials
+      .filter((item) => String(item.chamberId) === chamberId)
+      .map((item) => ({ id: item._id, date: item.date, start: item.start, end: item.end, note: item.note })),
+    // chamberId null = leave for all chambers
+    leaves: leaves
+      .filter((item) => !item.chamberId || String(item.chamberId) === chamberId)
+      .map((item) => ({ id: item._id, from: item.from, to: item.to })),
+  }
 }
 
 class PatientDoctorController {
@@ -229,11 +247,24 @@ class PatientDoctorController {
     }
 
     const chambers = await Chamber.find({ doctorId: found.doctor._id }).populate(HOSPITAL_FIELDS)
-    const visibleHospitalIds = await getVisibleHospitalIds() // CHANGED: details page shows only visible chambers
+    const visibleHospitalIds = await getVisibleHospitalIds()
+    const visibleChambers = filterVisibleChambers(chambers, visibleHospitalIds) // CHANGED
 
-    return sendSuccess(res, STATUS.OK, "Doctor fetched successfully.", {
-      doctor: toDoctorDetails(found.doctor, found.user, filterVisibleChambers(chambers, visibleHospitalIds)), // CHANGED
-    })
+    // CHANGED: timings of this doctor, past dates hidden
+    const doctorId = found.doctor._id
+    const today = getTodayIso()
+    const schedules = await Schedule.find({ doctorId })
+    const specials = await SpecialSchedule.find({ doctorId, date: { $gte: today } }).sort({ date: 1 })
+    const leaves = await Leave.find({ doctorId, to: { $gte: today } }).sort({ from: 1 })
+
+    const doctor = toDoctorDetails(found.doctor, found.user, visibleChambers)
+    // CHANGED: each chamber also gets its timings
+    doctor.chambers = visibleChambers.map((chamber) => ({
+      ...toChamberData(chamber),
+      timings: toChamberTimings(chamber, schedules, specials, leaves),
+    }))
+
+    return sendSuccess(res, STATUS.OK, "Doctor fetched successfully.", { doctor })
   }
 
   // ================= SLOTS OF ONE CHAMBER ON ONE DATE =================

@@ -48,7 +48,7 @@ const toFavoriteData = async (favorite) => {
       itemId: favorite.itemId,
       name: found.user.name,
       detail: found.doctor.specialisation,
-      phone: found.doctor.settings?.showPhone ? found.doctor.phone : "", // only when the doctor allows it
+      phone: "", // CHANGED: never shown to patients
       photo: found.doctor.profilePhoto?.url || "",
     }
   }
