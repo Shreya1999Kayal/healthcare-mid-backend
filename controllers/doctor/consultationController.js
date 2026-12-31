@@ -116,7 +116,8 @@ class DoctorConsultationController {
 
     // name / email / phone from User, age / gender / blood group from Patient profile
     const user = await User.findById(patientId).select("name email phone")
-    const profile = await Patient.findOne({ userId: patientId }).select("age gender bloodGroup")
+    // CHANGED: + profilePhoto
+    const profile = await Patient.findOne({ userId: patientId }).select("age gender bloodGroup profilePhoto")
 
     // this patient's earlier completed visits with THIS doctor
     const visits = await Appointment.find({
@@ -136,6 +137,7 @@ class DoctorConsultationController {
         age: profile ? profile.age : null,
         gender: profile ? profile.gender : "",
         bloodGroup: profile ? profile.bloodGroup : "",
+        photo: profile?.profilePhoto?.url || "", // CHANGED: only the link, "" = no photo
       },
       pastVisits: visits.map((visit) => ({
         id: visit._id,

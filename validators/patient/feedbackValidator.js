@@ -8,6 +8,10 @@ const {
   REVIEW_TARGETS, // CHANGED
 } = require("../../utils/constants.utils.js")
 
+// CHANGED: an id that can also be empty
+const optionalId = (message) =>
+  Joi.string().pattern(/^[0-9a-fA-F]{24}$/).allow("").messages({ "string.pattern.base": message })
+
 // CHANGED: patient writes a review
 const createFeedbackSchema = Joi.object({
   // CHANGED: targetType first, the two ids below depend on it
@@ -20,8 +24,11 @@ const createFeedbackSchema = Joi.object({
 
   // CHANGED: needed for doctor / hospital, not for blood bank
   appointmentId: Joi.when("targetType", {
-    is: Joi.valid(REVIEW_TARGETS.BLOOD_BANK, REVIEW_TARGETS.DONOR),
-    then: Joi.string().allow("").strip(),
+    switch: [
+      { is: Joi.valid(REVIEW_TARGETS.BLOOD_BANK, REVIEW_TARGETS.DONOR), then: Joi.string().allow("").strip() },
+      // CHANGED: hospital can come without an appointment (blood), checked at the end of this schema
+      { is: REVIEW_TARGETS.HOSPITAL, then: optionalId("Appointment is not valid") },
+    ],
     otherwise: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
       "string.empty": "Appointment is required",
       "string.pattern.base": "Appointment is not valid",
@@ -31,12 +38,17 @@ const createFeedbackSchema = Joi.object({
 
   // CHANGED: needed only for blood bank
   bloodRequestId: Joi.when("targetType", {
-    is: REVIEW_TARGETS.BLOOD_BANK,
-    then: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
-      "string.empty": "Blood request is required",
-      "string.pattern.base": "Blood request is not valid",
-      "any.required": "Blood request is required",
-    }),
+    switch: [
+      {
+        is: REVIEW_TARGETS.BLOOD_BANK,
+        then: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required().messages({
+          "string.empty": "Blood request is required",
+          "string.pattern.base": "Blood request is not valid",
+          "any.required": "Blood request is required",
+        }),
+      },
+      { is: REVIEW_TARGETS.HOSPITAL, then: optionalId("Blood request is not valid") }, // CHANGED
+    ],
     otherwise: Joi.string().allow("").strip(),
   }),
 
@@ -62,6 +74,14 @@ const createFeedbackSchema = Joi.object({
     "string.max": `Comment cannot exceed ${REVIEW_COMMENT_MAX} characters`,
     "any.required": "Comment is required",
   }),
+}).custom((value, helpers) => {
+  // CHANGED: hospital review = one visit OR one blood request (not both, not none)
+  const hasVisit = Boolean(value.appointmentId)
+  const hasBlood = Boolean(value.bloodRequestId)
+  if (value.targetType === REVIEW_TARGETS.HOSPITAL && hasVisit === hasBlood) {
+    return helpers.message("Pick one visit or one blood request to review.")
+  }
+  return value
 })
 
 // CHANGED: admin approves / rejects (reason needed only for reject)

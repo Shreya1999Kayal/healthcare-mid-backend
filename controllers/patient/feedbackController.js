@@ -101,7 +101,12 @@ class PatientFeedbackController {
       } else if (item.targetType === REVIEW_TARGETS.DONOR) {
         if (item.donorBloodTargetId) donorReviewedIds.push(item.donorBloodTargetId.toString())
       } else if (isHospitalReview(item)) {
-        if (item.appointmentId) hospitalReviewedIds.push(item.appointmentId.toString())
+        // CHANGED: hospital review can be about a visit OR about delivered blood
+        if (item.bloodRequestId) {
+          bloodReviewedIds.push(item.bloodRequestId.toString())
+        } else if (item.appointmentId) {
+          hospitalReviewedIds.push(item.appointmentId.toString())
+        }
       } else {
         if (item.appointmentId) doctorReviewedIds.push(item.appointmentId.toString())
       }
@@ -139,7 +144,7 @@ class PatientFeedbackController {
     // 4. CHANGED: blood delivered by a blood bank / camp, not reviewed yet
     const bloodTargets = await PatientBloodTarget.find({
       patientUserId: req.user._id,
-      targetType: BLOOD_TARGET_TYPES.BLOOD_BANK,
+      targetType: { $in: [BLOOD_TARGET_TYPES.BLOOD_BANK, BLOOD_TARGET_TYPES.HOSPITAL] }, // CHANGED: + hospital
       status: BLOOD_TARGET_STATUS.DELIVERED,
     }).sort({ deliveredAt: -1 })
 
@@ -147,18 +152,20 @@ class PatientFeedbackController {
       const requestId = target.requestId.toString()
       if (bloodReviewedIds.includes(requestId)) continue
 
+      const isHospital = target.targetType === BLOOD_TARGET_TYPES.HOSPITAL // CHANGED
+
       eligible.push({
         appointmentId: "",
         bloodRequestId: requestId,
-        targetType: REVIEW_TARGETS.BLOOD_BANK,
+        targetType: isHospital ? REVIEW_TARGETS.HOSPITAL : REVIEW_TARGETS.BLOOD_BANK, // CHANGED
         date: target.deliveredAt ? target.deliveredAt.toISOString().slice(0, 10) : "",
         time: "",
         doctorName: "",
         specialisation: "",
         doctorPhoto: "",
-        hospitalName: "",
+        hospitalName: isHospital ? target.targetName : "", // CHANGED
         hospitalPhoto: "",
-        bloodBankName: target.targetName, // copied when the request was made
+        bloodBankName: isHospital ? "" : target.targetName, // CHANGED: copied when the request was made
         group: target.group,
         units: target.units,
       })
@@ -231,6 +238,44 @@ class PatientFeedbackController {
     })
   }
 
+  // ================= CREATE (hospital that delivered blood) =================
+  // CHANGED: new - same as createBloodBankFeedback, but for a hospital
+  createHospitalBloodFeedback = async (req, res) => {
+    const { bloodRequestId, rating, comment } = req.body
+
+    // 1. delivered row of this patient's request, from a hospital
+    const target = await PatientBloodTarget.findOne({
+      requestId: bloodRequestId,
+      patientUserId: req.user._id,
+      targetType: BLOOD_TARGET_TYPES.HOSPITAL,
+      status: BLOOD_TARGET_STATUS.DELIVERED,
+    })
+    if (!target) {
+      return sendError(res, STATUS.BAD_REQUEST, "You can review a hospital only after it delivered your blood.")
+    }
+
+    // 2. one review per blood request
+    const exists = await Feedback.findOne({ bloodRequestId: bloodRequestId, targetType: REVIEW_TARGETS.HOSPITAL })
+    if (exists) {
+      return sendError(res, STATUS.CONFLICT, "You already reviewed this hospital for this request.")
+    }
+
+    // 3. save as pending (admin approves later)
+    const feedback = await Feedback.create({
+      patientId: req.user._id,
+      targetType: REVIEW_TARGETS.HOSPITAL,
+      hospitalId: target.targetId, // Hospital _id
+      bloodRequestId: bloodRequestId,
+      rating: rating,
+      comment: comment,
+    })
+    await feedback.populate(HOSPITAL_POPULATE)
+
+    return sendSuccess(res, STATUS.CREATED, "Review submitted. It will show after admin approval.", {
+      feedback: toFeedbackData(feedback),
+    })
+  }
+
   // ================= CREATE =================
   createFeedback = async (req, res) => {
     // CHANGED: blood bank reviews have their own checks
@@ -239,6 +284,10 @@ class PatientFeedbackController {
     }
     if (req.body.targetType === REVIEW_TARGETS.DONOR) {
       return this.createDonorFeedback(req, res)
+    }
+    // CHANGED: hospital review that came from a blood request
+    if (req.body.targetType === REVIEW_TARGETS.HOSPITAL && req.body.bloodRequestId) {
+      return this.createHospitalBloodFeedback(req, res)
     }
 
     const { appointmentId, rating, comment } = req.body
