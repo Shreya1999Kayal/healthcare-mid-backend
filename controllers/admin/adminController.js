@@ -10,10 +10,14 @@ const Chamber = require("../../models/doctor/Chamber") // CHANGED: chamber count
 const Schedule = require("../../models/doctor/Schedule") // CHANGED: delete with the doctor
 const Leave = require("../../models/doctor/Leave") // CHANGED: delete with the doctor
 const SpecialSchedule = require("../../models/doctor/SpecialSchedule") // CHANGED: delete with the doctor
+const Appointment = require("../../models/appointment/Appointment") // CHANGED: count this doctor's bookings
+const Payment = require("../../models/payment/Payment") // CHANGED: doctor's earnings
+const DoctorDashboardService = require("../../services/appointment/doctorDashboardService") // CHANGED: rating, weekly, chambers
 const authService = require("../../services/user/authService")
 const fileUploadService = require("../../services/common/fileUploadService")
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
-const { STATUS, APPROVAL_STATUS, ROLES } = require("../../utils/constants.utils.js")
+// CHANGED: + APPOINTMENT_STATUS, PAYMENT_STATUS (used in getDoctorStats)
+const { STATUS, APPROVAL_STATUS, ROLES, APPOINTMENT_STATUS, PAYMENT_STATUS } = require("../../utils/constants.utils.js")
 
 const DOCUMENT_KEYS = ["registrationCertificate", "nabhCertificate", "fireSafetyCertificate"]
 
@@ -312,6 +316,10 @@ class AdminController {
         inPersonFee: doctor.inPersonFee,
         onlineFee: doctor.onlineFee,
         consultationType: doctor.consultationType,
+        idProofType: doctor.idProofType, // CHANGED: more information on Overview
+        expertise: doctor.expertise, // CHANGED
+        awards: doctor.awards, // CHANGED
+        certifications: doctor.certifications, // CHANGED
         submittedOn: doctor.submittedOn,
         approvedOn: doctor.reviewedOn,
         documents: DOCTOR_DOCUMENT_KEYS.map((key) => ({
@@ -320,6 +328,50 @@ class AdminController {
           fileName: doctor.documents?.[key]?.fileName || "",
           url: doctor.documents?.[key]?.url || "",
         })),
+      },
+    })
+  }
+
+  // ================= DOCTOR DETAILS PAGE: STATS =================
+  // CHANGED: new. Average rating, booking counts and earnings for the Overview tab
+  getDoctorStats = async (req, res) => {
+    const doctorId = req.doctor._id
+
+    // same service as the doctor's own dashboard (null = all chambers)
+    const dashboard = await DoctorDashboardService.getDashboard(doctorId, null)
+
+    // unpaid holds (pending_payment) are not counted
+    const countOf = (status) => Appointment.countDocuments({ doctorId, status })
+    const pending = await countOf(APPOINTMENT_STATUS.PENDING)
+    const confirmed = await countOf(APPOINTMENT_STATUS.CONFIRMED)
+    const completed = await countOf(APPOINTMENT_STATUS.COMPLETED)
+    const cancelled = await countOf(APPOINTMENT_STATUS.CANCELLED)
+    const noShow = await countOf(APPOINTMENT_STATUS.NO_SHOW)
+
+    // only paid payments, refunded ones are not earnings
+    const payments = await Payment.find({ doctorId, status: PAYMENT_STATUS.PAID }).select("doctorShare")
+    let earnings = 0
+    for (const payment of payments) {
+      earnings = earnings + payment.doctorShare
+    }
+
+    return sendSuccess(res, STATUS.OK, "Doctor stats fetched successfully.", {
+      stats: {
+        rating: dashboard.stats.rating, // average of approved reviews
+        reviewsCount: dashboard.stats.reviewsCount,
+        today: dashboard.stats.today,
+        patientsTreated: dashboard.stats.totalPatients,
+        earnings,
+        appointments: {
+          total: pending + confirmed + completed + cancelled + noShow,
+          pending,
+          confirmed,
+          completed,
+          cancelled,
+          noShow,
+        },
+        weekly: dashboard.weekly,
+        patientsByChamber: dashboard.patientsByChamber,
       },
     })
   }

@@ -40,6 +40,9 @@ const userManagementRoutes = require("./admin/userManagementRoutes") // CHANGED:
 const adminAppointmentRoutes = require("./admin/adminAppointmentRoutes") // CHANGED: admin Appointments page
 const adminEmergencyRoutes = require("./admin/adminEmergencyRoutes") // CHANGED: admin Emergency page
 const adminBedAmbulanceRoutes = require("./admin/adminBedAmbulanceRoutes") // CHANGED: admin Beds and ambulances page
+const adminBloodBankRoutes = require("./admin/adminBloodBankRoutes") // CHANGED: admin Blood banks page
+const adminBloodRequestRoutes = require("./admin/adminBloodRequestRoutes") // CHANGED: admin Blood requests page
+const adminDonorRoutes = require("./admin/adminDonorRoutes") // CHANGED: admin Donors page
 const adminProfileRoutes = require("./admin/adminProfileRoutes") // CHANGED: admin Profile page
 const analyticsRoutes = require("./admin/analyticsRoutes") // CHANGED: admin Dashboard
 const patientNotificationRoutes = require("./patient/notificationRoutes") // CHANGED: patient Notifications
@@ -97,6 +100,9 @@ router.use("/admin/users", userManagementRoutes) // CHANGED: /api/admin/users/..
 router.use("/admin/appointments", adminAppointmentRoutes) // CHANGED: /api/admin/appointments (keep above "/admin")
 router.use("/admin/emergency-cases", adminEmergencyRoutes) // CHANGED: /api/admin/emergency-cases (keep above "/admin")
 router.use("/admin/beds-ambulances", adminBedAmbulanceRoutes) // CHANGED: /api/admin/beds-ambulances (keep above "/admin")
+router.use("/admin/blood-banks", adminBloodBankRoutes) // CHANGED: /api/admin/blood-banks (keep above "/admin")
+router.use("/admin/blood-requests", adminBloodRequestRoutes) // CHANGED: /api/admin/blood-requests (keep above "/admin")
+router.use("/admin/donors", adminDonorRoutes) // CHANGED: /api/admin/donors (keep above "/admin")
 router.use("/admin/profile", adminProfileRoutes) // CHANGED: /api/admin/profile/... (keep above "/admin")
 router.use("/admin/dashboard", analyticsRoutes) // CHANGED: /api/admin/dashboard (keep above "/admin")
 router.use("/admin", adminRoutes) // CHANGED: /api/admin/hospitals/... (keep after the two above)

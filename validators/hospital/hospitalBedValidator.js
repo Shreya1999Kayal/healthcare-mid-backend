@@ -32,8 +32,10 @@ const wardSchema = Joi.object({
     "number.min": "Price can't be negative",
     "any.required": "Price per day is required",
   }),
-  ventilators: Joi.number().integer().min(0).default(0).messages({
+  // CHANGED: can't be more than total beds (Ward B had 150 beds but 159 ventilators)
+  ventilators: Joi.number().integer().min(0).max(Joi.ref("total")).default(0).messages({
     "number.min": "Ventilators can't be negative",
+    "number.max": "Ventilators can't be more than total beds",
   }),
   // CHANGED: only names from the list, each one once
   facilities: Joi.array()

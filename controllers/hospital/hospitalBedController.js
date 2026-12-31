@@ -18,17 +18,41 @@ const toWardData = (ward) => ({
 // Only this hospital's ward (another hospital's id gives "not found")
 const findMyWard = (req) => HospitalBed.findOne({ _id: req.params.id, hospitalId: req.hospital._id })
 
+// CHANGED: approved beds - beds already used in the other wards
+// wardId is sent only when editing, so that ward's old beds are not counted
+const getBedsLeft = async (hospital, wardId) => {
+  const wards = await HospitalBed.find({ hospitalId: hospital._id })
+
+  let usedBeds = 0
+  for (const ward of wards) {
+    if (String(ward._id) !== String(wardId)) {
+      usedBeds = usedBeds + ward.total
+    }
+  }
+
+  return hospital.totalBeds - usedBeds
+}
+
 class HospitalBedController {
   // ================= LIST =================
   // No mock data: a new hospital gets an empty list
   getWards = async (req, res) => {
     const wards = await HospitalBed.find({ hospitalId: req.hospital._id }).sort({ createdAt: 1 })
 
-    return sendSuccess(res, STATUS.OK, "Wards fetched successfully.", { wards: wards.map(toWardData) })
+    return sendSuccess(res, STATUS.OK, "Wards fetched successfully.", {
+      wards: wards.map(toWardData),
+      approvedBeds: req.hospital.totalBeds, // CHANGED: React needs the limit (350)
+    })
   }
 
   // ================= ADD =================
   createWard = async (req, res) => {
+    // CHANGED: all wards together can't cross the approved total
+    const bedsLeft = await getBedsLeft(req.hospital)
+    if (req.body.total > bedsLeft) {
+      return sendError(res, STATUS.BAD_REQUEST, `Only ${bedsLeft} beds left out of ${req.hospital.totalBeds}.`)
+    }
+
     const ward = await HospitalBed.create({
       ...req.body,
       hospitalId: req.hospital._id,
@@ -42,6 +66,12 @@ class HospitalBedController {
     const ward = await findMyWard(req)
     if (!ward) {
       return sendError(res, STATUS.NOT_FOUND, "Ward not found.")
+    }
+
+    // CHANGED: same check, without this ward's old beds
+    const bedsLeft = await getBedsLeft(req.hospital, ward._id)
+    if (req.body.total > bedsLeft) {
+      return sendError(res, STATUS.BAD_REQUEST, `This ward can have only ${bedsLeft} beds (hospital total is ${req.hospital.totalBeds}).`)
     }
 
     ward.set(req.body)

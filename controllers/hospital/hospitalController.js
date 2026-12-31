@@ -1,4 +1,5 @@
 const Hospital = require("../../models/hospital/Hospital")
+const HospitalBed = require("../../models/hospital/HospitalBed") // CHANGED: to count ward beds
 const User = require("../../models/user/User")
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
 const { STATUS, APPROVAL_STATUS, NOT_SUBMITTED } = require("../../utils/constants.utils.js")
@@ -202,6 +203,14 @@ class HospitalController {
   // ================= UPDATE PROFILE ================= // CHANGED
   updateProfile = async (req, res) => {
     const hospital = req.hospital
+
+    // CHANGED: total beds can't go below the beds already added in wards
+    const wards = await HospitalBed.find({ hospitalId: hospital._id })
+    const usedBeds = wards.reduce((sum, ward) => sum + ward.total, 0)
+    if (req.body.totalBeds < usedBeds) {
+      return sendError(res, STATUS.BAD_REQUEST, `${usedBeds} beds are already added in wards. Total beds can't be less than that.`)
+    }
+
     hospital.set(req.body) // Joi already removed hospitalName / registrationNo
     await hospital.save()
 

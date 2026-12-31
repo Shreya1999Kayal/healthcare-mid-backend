@@ -5,6 +5,14 @@ const router = express.Router({ mergeParams: true })
 const AdminController = require("../../controllers/admin/adminController")
 const ChamberController = require("../../controllers/doctor/chamberController")
 const ScheduleController = require("../../controllers/doctor/scheduleController")
+// CHANGED: reuse the doctor's own controllers, because loadDoctorForAdmin already sets req.doctor
+const AppointmentController = require("../../controllers/doctor/appointmentController")
+const QueueController = require("../../controllers/doctor/queueController")
+const ConsultationController = require("../../controllers/doctor/consultationController")
+const PatientController = require("../../controllers/doctor/patientController")
+const PrescriptionController = require("../../controllers/doctor/prescriptionController")
+const FollowUpController = require("../../controllers/doctor/followUpController")
+const DoctorReviewController = require("../../controllers/doctor/doctorReviewController")
 const authMiddleware = require("../../middlewares/common/authMiddleware")
 const authorizeRoles = require("../../middlewares/common/roleMiddleware")
 const loadDoctorForAdmin = require("../../middlewares/admin/adminDoctorMiddleware")
@@ -75,5 +83,16 @@ router.get("/chambers", adminOnDoctor, ChamberController.getChambers) // same co
  *               $ref: "#/components/schemas/SuccessResponse"
  */
 router.get("/schedule", adminOnDoctor, ScheduleController.getSchedule) // same controller as the doctor
+
+// CHANGED: read-only data for the admin doctor tabs (these routes were missing, so the tabs were empty)
+router.get("/stats", adminOnDoctor, AdminController.getDoctorStats)
+router.get("/reviews", adminOnDoctor, DoctorReviewController.getDoctorReviews)
+router.get("/appointments", adminOnDoctor, AppointmentController.getDoctorAppointments)
+router.get("/queue", adminOnDoctor, QueueController.getQueue)
+router.get("/consultations/today", adminOnDoctor, ConsultationController.getToday)
+router.get("/consultations/past", adminOnDoctor, ConsultationController.getPast)
+router.get("/patients", adminOnDoctor, PatientController.getPatients)
+router.get("/prescriptions", adminOnDoctor, PrescriptionController.getDoctorPrescriptions)
+router.get("/follow-ups", adminOnDoctor, FollowUpController.getFollowUps)
 
 module.exports = router
