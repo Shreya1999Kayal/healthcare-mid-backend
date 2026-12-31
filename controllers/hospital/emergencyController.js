@@ -246,6 +246,10 @@ class EmergencyController {
       return sendError(res, STATUS.BAD_REQUEST, "Assign a doctor first.")
     }
 
+    // CHANGED: status before this change (used for the bed and the ambulance)
+    const wasAdmitted = item.status === EMERGENCY_STATUS.ADMITTED
+    const wasInER = ACTIVE_EMERGENCY_STATUS.includes(item.status)
+
     let autoNote = ""
 
     if (status === EMERGENCY_STATUS.ARRIVED) {
@@ -281,6 +285,16 @@ class EmergencyController {
 
     if (status === EMERGENCY_STATUS.DISCHARGED) {
       autoNote = "Sent home from the ER"
+
+      // CHANGED: admitted patient goes home -> the bed is free again
+      if (wasAdmitted) {
+        const ward = await findMine(HospitalBed, item.wardId, req.hospital._id)
+        if (ward && ward.occupied > 0) {
+          ward.occupied -= 1
+          await ward.save()
+        }
+        autoNote = ward ? `Discharged from ${ward.name}` : "Discharged from the ward"
+      }
     }
 
     if (status === EMERGENCY_STATUS.TRANSFERRED) {
@@ -296,7 +310,8 @@ class EmergencyController {
     await item.save()
 
     // Case closed -> our ambulance is free again
-    if (!ACTIVE_EMERGENCY_STATUS.includes(status) && item.ambulanceId) {
+    // CHANGED: only when leaving the ER. At discharge the ambulance may already be on another trip
+    if (wasInER && !ACTIVE_EMERGENCY_STATUS.includes(status) && item.ambulanceId) {
       await freeAmbulance(item.ambulanceId)
     }
 

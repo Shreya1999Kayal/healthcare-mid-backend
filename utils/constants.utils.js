@@ -168,7 +168,7 @@ const EMERGENCY_NEXT_STATUS = {
   incoming: ["arrived"],
   arrived: ["in-treatment"],
   "in-treatment": ["admitted", "discharged", "transferred"],
-  admitted: [],
+  admitted: ["discharged"], // CHANGED: was [], an admitted patient can be discharged
   discharged: [],
   transferred: [],
 }

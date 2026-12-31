@@ -20,6 +20,7 @@ const hospitalDoctorRoutes = require("./hospital/hospitalDoctorRoutes") // CHANG
 const hospitalAppointmentRoutes = require("./hospital/hospitalAppointmentRoutes") // CHANGED: hospital Appointments (read-only)
 const hospitalReviewRoutes = require("./hospital/hospitalReviewRoutes") // CHANGED: hospital Reviews (read-only)
 const hospitalReportRoutes = require("./hospital/hospitalReportRoutes") // CHANGED: hospital Reports (read-only)
+const hospitalPatientRecordRoutes = require("./hospital/hospitalPatientRecordRoutes") // CHANGED: hospital Patient records
 const doctorRoutes = require("./doctor/doctorRoutes") // CHANGED: doctor application routes
 const doctorChamberRoutes = require("./doctor/chamberRoutes") // CHANGED: doctor chambers
 const doctorScheduleRoutes = require("./doctor/scheduleRoutes") // CHANGED: doctor schedule and slots
@@ -121,6 +122,7 @@ router.use("/hospital/emergency-requests", hospitalEmergencyRequestRoutes) // CH
 router.use("/hospital/patient-blood-requests", hospitalPatientBloodRequestRoutes) // CHANGED: keep above "/hospital"
 router.use("/hospital/blood-requests", hospitalBloodRequestRoutes) // CHANGED: /api/hospital/blood-requests (keep above "/hospital")
 router.use("/hospital/reports", hospitalReportRoutes) // CHANGED: /api/hospital/reports (keep above "/hospital")
+router.use("/hospital/patient-records", hospitalPatientRecordRoutes) // CHANGED: /api/hospital/patient-records (keep above "/hospital")
 router.use("/hospital", hospitalRoutes)
 router.use("/doctor/chambers", doctorChamberRoutes) // CHANGED: /api/doctor/chambers/... (keep above "/doctor")
 router.use("/doctor/appointments", doctorAppointmentRoutes) // CHANGED: /api/doctor/appointments/... (keep above "/doctor")

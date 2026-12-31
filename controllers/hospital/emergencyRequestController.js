@@ -3,6 +3,7 @@ const Ambulance = require("../../models/hospital/Ambulance")
 const HospitalBed = require("../../models/hospital/HospitalBed")
 const Patient = require("../../models/patient/Patient")
 const EmergencyRequest = require("../../models/hospital/EmergencyRequest")
+const EmergencyCase = require("../../models/hospital/EmergencyCase") // CHANGED: patient reached -> emergency card
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
 const { createNotification } = require("../../services/common/notificationService")
 const {
@@ -24,6 +25,8 @@ const {
   ACTIVE_EMERGENCY_REQUEST_STATUS,
   BED_HOLD_MINUTES,
   TRIP_PHASES,
+  EMERGENCY_STATUS, // CHANGED
+  ARRIVAL_MODES, // CHANGED
 } = require("../../utils/constants.utils.js")
 
 // CHANGED: new file, hospital's "Incoming requests" tab
@@ -61,6 +64,41 @@ const addPatientDetails = async (requests) => {
       patientBloodGroup: profile ? profile.bloodGroup : "",
       trackingLink: getTrackingLink(request), // only the hospital sees this
     }
+  })
+}
+
+// CHANGED: patient reached -> make an emergency card, so the details stay until and after discharge
+const addEmergencyCase = async (request, patientName) => {
+  const isBed = request.type === EMERGENCY_REQUEST_TYPES.BED
+  const isAmbulance = request.type === EMERGENCY_REQUEST_TYPES.AMBULANCE
+
+  let profile = null
+  if (request.patientUserId) {
+    profile = await Patient.findOne({ userId: request.patientUserId._id }).select("age gender")
+  }
+
+  let ambulance = null
+  if (request.ambulanceId) {
+    ambulance = await Ambulance.findById(request.ambulanceId).select("vehicleNo")
+  }
+
+  // booked bed = already in the ward, the others are in the ER
+  const status = isBed ? EMERGENCY_STATUS.ADMITTED : EMERGENCY_STATUS.ARRIVED
+
+  await EmergencyCase.create({
+    hospitalId: request.hospitalId,
+    branchId: request.branchId,
+    wardId: isBed ? request.wardId : null,
+    patient: patientName,
+    age: profile ? profile.age : null,
+    gender: profile ? profile.gender : "Not known",
+    caseType: "other", // hospital can change it in View details
+    priority: "serious", // hospital can change it in View details
+    complaint: request.note || "Emergency request from Seva patient",
+    arrivalMode: isAmbulance ? ARRIVAL_MODES.AMBULANCE : ARRIVAL_MODES.WALK_IN,
+    ambulanceNo: ambulance ? ambulance.vehicleNo : "",
+    status,
+    timeline: [{ status, note: isBed ? "Admitted to the booked bed" : "Patient reached the ER" }],
   })
 }
 
@@ -167,7 +205,12 @@ class EmergencyRequestController {
     // ----- COMPLETE -----
     // Patient reached: ambulance free again; held bed given back (ER admits the patient through Emergency cases)
     if (status === EMERGENCY_REQUEST_STATUS.COMPLETED) {
-      await releaseHold(request)
+      await addEmergencyCase(request, patientName) // CHANGED: details go to the Emergency tabs
+
+      // CHANGED: ambulance is free again. A booked bed stays occupied until Discharge
+      if (request.type !== EMERGENCY_REQUEST_TYPES.BED) {
+        await releaseHold(request)
+      }
       request.trackingToken = undefined // driver's link stops working
       patientMessage = `${hospitalName}: your ${REQUEST_LABELS[request.type]} is complete.`
     }
