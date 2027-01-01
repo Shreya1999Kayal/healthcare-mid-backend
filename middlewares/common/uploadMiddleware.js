@@ -72,11 +72,13 @@ const recordUpload = multer({ storage, fileFilter: recordFilter, limits: { fileS
 const medicalRecordUpload = recordUpload.single("file")
 
 // Donor verification files: identity document and blood group report.
-const DONOR_FILE_SIZE = 2 * 1024 * 1024 // keep both files under the hosting request-body limit
+// CHANGED: 1.4 MB each (was 2 MB). Why: 3 files go in one request and Vercel rejects a body over 4.5 MB
+const DONOR_FILE_SIZE = 1400 * 1024
 const donorFileUpload = multer({ storage, fileFilter: recordFilter, limits: { fileSize: DONOR_FILE_SIZE } })
 const donorDocumentsUpload = donorFileUpload.fields([
   { name: "identityProof", maxCount: 1 },
   { name: "bloodGroupReport", maxCount: 1 },
+  { name: "fitCertificate", maxCount: 1 }, // CHANGED: new. Without it multer rejects the file
 ])
 
 // CHANGED: patient blood request -> prescription + blood group test report (PDF or image)

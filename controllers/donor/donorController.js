@@ -5,7 +5,15 @@ const authService = require("../../services/user/authService")
 const { sendSuccess, sendError } = require("../../utils/response.utils.js")
 const { STATUS, APPROVAL_STATUS, NOT_SUBMITTED, DONOR_RULES } = require("../../utils/constants.utils.js")
 
-const DOCUMENT_KEYS = ["identityProof", "bloodGroupReport"]
+const DOCUMENT_KEYS = ["identityProof", "bloodGroupReport", "fitCertificate"] // CHANGED: + fitCertificate
+
+// CHANGED: new, names for the "is required" message
+const DOCUMENT_TITLES = {
+  identityProof: "Identity proof",
+  bloodGroupReport: "Blood group report",
+  fitCertificate: "Fit certificate",
+}
+
 const EMPTY_DETAILS = {
   fullName: "", dateOfBirth: "", gender: "", bloodGroup: "", weight: "",
   phone: "", email: "", city: "", pincode: "", address: "",
@@ -13,6 +21,7 @@ const EMPTY_DETAILS = {
 const EMPTY_DOCUMENTS = {
   identityProof: { fileName: "", url: "", publicId: "", uploadedOn: null },
   bloodGroupReport: { fileName: "", url: "", publicId: "", uploadedOn: null },
+  fitCertificate: { fileName: "", url: "", publicId: "", uploadedOn: null }, // CHANGED: new
 }
 
 const donorAge = (dateOfBirth) => {
@@ -139,7 +148,8 @@ class DonorController {
       return sendError(res, STATUS.BAD_REQUEST, `Donors must be ${DONOR_RULES.MIN_AGE} to ${DONOR_RULES.MAX_AGE} years old.`)
     }
     const missing = DOCUMENT_KEYS.find((key) => !req.files?.[key]?.[0])
-    if (missing) return sendError(res, STATUS.BAD_REQUEST, `${missing === "identityProof" ? "Identity proof" : "Blood group report"} is required.`)
+    // CHANGED: title from DOCUMENT_TITLES. Why: the old line knew only 2 documents
+    if (missing) return sendError(res, STATUS.BAD_REQUEST, `${DOCUMENT_TITLES[missing]} is required.`)
 
     const documents = await uploadDocuments(req.files, req.user._id)
     const donor = await Donor.create({ ...req.body, documents, userId: req.user._id, submittedOn: new Date() })
@@ -163,7 +173,8 @@ class DonorController {
       return sendError(res, STATUS.BAD_REQUEST, `Donors must be ${DONOR_RULES.MIN_AGE} to ${DONOR_RULES.MAX_AGE} years old.`)
     }
     const missing = DOCUMENT_KEYS.find((key) => !req.files?.[key]?.[0] && !donor.documents?.[key]?.url)
-    if (missing) return sendError(res, STATUS.BAD_REQUEST, `${missing === "identityProof" ? "Identity proof" : "Blood group report"} is required.`)
+    // CHANGED: title from DOCUMENT_TITLES. Why: the old line knew only 2 documents
+    if (missing) return sendError(res, STATUS.BAD_REQUEST, `${DOCUMENT_TITLES[missing]} is required.`)
 
     const uploaded = await uploadDocuments(req.files, req.user._id)
     const oldPublicIds = []

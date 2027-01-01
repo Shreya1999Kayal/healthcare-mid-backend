@@ -36,6 +36,7 @@ const donorSchema = new mongoose.Schema(
     documents: {
       identityProof: { type: fileSchema, default: () => ({}) },
       bloodGroupReport: { type: fileSchema, default: () => ({}) },
+      fitCertificate: { type: fileSchema, default: () => ({}) }, // CHANGED: new, doctor's fitness certificate
     },
 
     submittedOn: { type: Date, default: null },
